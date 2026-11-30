@@ -14,11 +14,18 @@ extension AppModel {
     #if os(macOS)
     func selectFromSidebar(_ selection: SidebarItem?) {
         let previous = sidebarSelection
+        if mainPage == .home || mainPage == .emergency { mainPage = .list }
         interactiveSidebarSelection = selection
         if autoReviewDelay == .onAccountSwitch, previous != selection,
            case .account(let id)? = previous, case .account? = selection {
             markAllChecked(accountIDs: [id], quietWhenEmpty: true)
         }
+    }
+    #else
+    /// iPhone/iPad: the same entry point as on the Mac (start page links, tiles).
+    func selectFromSidebar(_ selection: SidebarItem?) {
+        if mainPage == .home || mainPage == .emergency { mainPage = .list }
+        interactiveSidebarSelection = selection
     }
     #endif
 
@@ -336,12 +343,8 @@ extension AppModel {
                     let uncategorized = Int(try vault.countTransactions(filter: uncategorizedQuery))
                     try Task.checkCancellation()
                     let history = try vault.balanceHistory(accountIds: chart.ids, days: chart.days)
-                    let categoryHistory = try categoryChart.map {
-                        try vault.categoryHistoryByUnit(categoryId: $0.id, accountIds: $0.accounts, dateFrom: $0.from, dateTo: $0.to, keyLength: $0.keyLength)
-                    } ?? []
-                    let otherCurrencies = try categoryChart.map {
-                        try vault.categoryOtherCurrencies(categoryId: $0.id, accountIds: $0.accounts, dateFrom: $0.from, dateTo: $0.to)
-                    } ?? []
+                    let categoryHistory = try categoryChart.map { try $0.history(vault) } ?? []
+                    let otherCurrencies = try categoryChart.map { try $0.otherCurrencies(vault) } ?? []
                     return (page: page, flow: flow, recurring: recurring, categories: categories, uncategorized: uncategorized, history: history, categoryHistory: categoryHistory, otherCurrencies: otherCurrencies)
                 }
                 // A newer selection or a synchronous reload cancelled this request.
@@ -675,8 +678,26 @@ extension AppModel {
         AppDefaults.store.string(forKey: lastPeriodKey).flatMap { Period(lastChoiceKey: $0) }
     }
 
+    /// Outside the category views the chosen period becomes the general one (#425) and is kept for the next launch.
     func rememberPeriod() {
-        AppDefaults.store.set(period.lastChoiceKey(), forKey: Self.lastPeriodKey)
+        if case .category? = sidebarSelection {} else { generalPeriod = period }
+        AppDefaults.store.set(generalPeriod.lastChoiceKey(), forKey: Self.lastPeriodKey)
+    }
+
+    /// The period a switch from `old` to the current selection brings (#425): a category its own one or
+    /// the general one; leaving a category the general one; `nil` = the period stays.
+    func periodOnSelection(from old: SidebarItem?) -> Period? {
+        // the sidebar's period: a subcategory without its own one may follow its main category
+        if case .category(let id)? = sidebarSelection {
+            return sidebarPeriods(saved: savedCategoryPeriods, mixed: mixedCategoryIDs)[id] ?? categoryPeriod(id) ?? generalPeriod
+        }
+        if case .category? = old { return generalPeriod }
+        return nil
+    }
+
+    /// Saved own periods of the categories, by category id (as text).
+    var savedCategoryPeriods: [String: String] {
+        AppDefaults.store.dictionary(forKey: Self.categoryPeriodsKey) as? [String: String] ?? [:]
     }
 
     private static let categoryPeriodsKey = "period.byCategory"
@@ -692,6 +713,7 @@ extension AppModel {
         var map = AppDefaults.store.dictionary(forKey: Self.categoryPeriodsKey) as? [String: String] ?? [:]
         map[String(id)] = key
         AppDefaults.store.set(map, forKey: Self.categoryPeriodsKey)
+        refreshOwnPeriodSums() // the sidebar sums follow without a reload of `categories`
     }
 
     func periodDidChange() {
@@ -701,6 +723,7 @@ extension AppModel {
 
     /// Subtitle of the period-based KPI tiles: the period of the figures they show.
     var periodSubtitle: String {
+        if showsSubcategoryPeriods { return String(localized: "Zeiträume der Unterkategorien") }
         guard shownPeriod.period == .sinceSalary else { return shownPeriod.title }
         guard let c = shownSalaryCycle else { return String(localized: "Monat (kein Gehalt)") }
         return String(localized: "Seit Gehalt am \(DateText.medium(c.lastDate))")

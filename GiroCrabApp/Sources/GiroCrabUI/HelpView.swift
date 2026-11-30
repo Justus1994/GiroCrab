@@ -223,7 +223,7 @@ struct HelpView: View {
     private let language = LanguagePreference.runningLanguage
 
     private var topics: [HelpTopic] {
-        HelpCatalog.filter(HelpCatalog.topics, query: query, language: language)
+        HelpCatalog.filter([GettingStartedGuide.topic] + HelpCatalog.topics, query: query, language: language)
     }
     private var showShortcuts: Bool {
         #if os(macOS)
@@ -267,6 +267,11 @@ struct HelpView: View {
             }
             if query.isEmpty {
                 Section {
+                    #if os(macOS)
+                    Button { GettingStartedGuide.savePDF(language: language) } label: {
+                        Label("Anleitung „Erste Schritte“ als PDF sichern …", systemImage: "doc.richtext")
+                    }
+                    #endif
                     BugReportButton()
                     Link(destination: HelpLinks.website) {
                         Label("Webseite & Dokumentation (girocrab.de)", systemImage: "globe")

@@ -306,6 +306,10 @@ struct AssetValueChart: View {
 
     /// iPhone: the chart grows with Dynamic Type, so the two axis labels never touch.
     @ScaledMetric(relativeTo: .caption2) private var scaledHeight: CGFloat = 44
+    /// macOS: height of the value chart, changed with the grip under it.
+    @AppStorage("depotValueChart.height") private var storedHeight = 84.0
+    @State private var liveHeight: Double?
+    @Environment(\.textScale) private var textScale
     let content: Content
     var currency = "EUR"
     /// Small print under the chart (e.g. that a change in value is no return).
@@ -348,7 +352,10 @@ struct AssetValueChart: View {
             #if os(iOS)
             DepotValueChart(points: points, currency: currency, period: period).frame(height: scaledHeight * 1.6).sensitive(.amounts)
             #else
-            DepotValueChart(points: points, currency: currency, period: period).frame(height: 84).sensitive(.amounts)
+            DepotValueChart(points: points, currency: currency, period: period)
+                .chartTextScale(height: liveHeight ?? storedHeight, standard: 84, base: textScale)
+                .frame(height: liveHeight ?? storedHeight).sensitive(.amounts)
+            ChartResizeGrip(stored: $storedHeight, live: $liveHeight, range: 84...480, standard: 84)
             #endif
             if let start = DepotValueHistory.startNote(points, from: from) {
                 Text(start).appFont(.caption2).foregroundStyle(Theme.secondary)

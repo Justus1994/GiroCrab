@@ -304,6 +304,13 @@ struct CashflowCard: View {
     @State private var granularity: PeriodGranularity = .month
     @State private var rows: [PeriodCashflow] = []
     @AppStorage(ViewLayout.cashflowCollapsedKey) private var collapsed = false
+    /// Height of the bars, changed with the grip under the legend (docs/AUSWERTUNG_UI.md).
+    @AppStorage("cashflow.chartHeight") private var storedChartHeight = 124.0
+    @State private var liveChartHeight: Double?
+    @Environment(\.textScale) private var textScale
+    private var chartHeight: Double { liveChartHeight ?? storedChartHeight }
+    /// A tall chart has room for the amount over each bar.
+    private var showsValues: Bool { chartHeight >= 220 }
     /// Period (x label) under the pointer and where the pointer is (#889).
     @State private var hovered: String?
     @State private var spot: HoverCardSpot?
@@ -404,6 +411,12 @@ struct CashflowCard: View {
                     .position(by: .value("Art", b.kind))
                     .clipShape(RoundedRectangle(cornerRadius: 5))
                     .opacity(hovered == nil || hovered == b.period ? 1 : 0.4)
+                    .annotation(position: .top, spacing: 2) {
+                        if showsValues {
+                            Text(b.euros, format: .number.notation(.compactName)).appFont(.caption2, monospacedDigit: true)
+                                .foregroundStyle(Theme.secondary).sensitive(.amounts)
+                        }
+                    }
             }
             .chartForegroundStyleScale([income: palette.incomeGradient, expense: palette.expenseGradient])
             .chartOverlay { proxy in
@@ -440,7 +453,8 @@ struct CashflowCard: View {
                     AxisValueLabel { Text(verbatim: v.as(String.self) ?? "").appFont(.caption2).fixedSize() }
                 }
             }
-            .frame(height: 124)
+            .chartTextScale(height: chartHeight, standard: 124, base: textScale)
+            .frame(height: chartHeight)
             .accessibilityLabel("Cashflow")
             .accessibilityChartDescriptor(BarChartDescriptor(
                 title: String(localized: "Cashflow"),
@@ -459,6 +473,7 @@ struct CashflowCard: View {
             }
             .appFont(.caption).foregroundStyle(Theme.secondary)
             .accessibilityHidden(true)   // the chart descriptor names both series
+            ChartResizeGrip(stored: $storedChartHeight, live: $liveChartHeight, range: 80...480, standard: 124)
             }
         }
         .hoverCardHost(spot) { period in

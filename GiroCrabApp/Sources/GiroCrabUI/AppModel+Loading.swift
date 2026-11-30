@@ -577,7 +577,7 @@ extension AppModel {
                 amountMinCents: amountFilter.minCents, amountMaxCents: amountFilter.maxCents
             )
         }
-        return BookingFilter(
+        var filter = BookingFilter(
             accountIds: accountIDs,
             categoryId: category,
             includeSubcategories: category == nil || includeSubcategories,
@@ -601,13 +601,20 @@ extension AppModel {
             // set; single account, category and proof views keep their sums.
             respectInTotal: sidebarSelection?.usesTotalsContext ?? true
         )
+        // „Zeiträume der Unterkategorien“ (#425): each category in its own range instead of one period
+        if let category, !uncategorized {
+            filter.categoryRanges = categoryRanges(for: category, in: (from, to))
+            if !filter.categoryRanges.isEmpty { filter.dateFrom = nil; filter.dateTo = nil }
+        }
+        return filter
     }
 
     /// `currentFilter` for the list's own pages: with the running balances it shows (#577).
     /// Other callers (print, counts, exports) use `currentFilter` and skip that work.
     var listFilter: BookingFilter {
         var f = currentFilter
-        f.withBalances = listHasBalances
+        // the day's closing balance heads every day of an account selection; the row balances follow the setting
+        f.withBalances = selectionHasBalances
         return f
     }
 
@@ -756,11 +763,8 @@ extension AppModel {
     /// Ansicht › Saldo anzeigen changed (also from the settings window): switching it on
     /// reloads a list that can show balances; switching it off only drops them.
     func runningBalanceSettingChanged(on: Bool) {
-        if on, selectionHasBalances {
-            reloadBookings()
-        } else {
-            listBalances = ListBalances()
-        }
+        // the balances are loaded anyway (the day headers show them); the rows only follow the setting
+        if on, selectionHasBalances, listBalances.bookings.isEmpty { reloadBookings() }
     }
 
     /// The lingering booking (checked while selected) at its old place in a
@@ -874,6 +878,87 @@ extension AppModel {
         }
     }
 
+    /// Sidebar sums in each category's own period (#425), off the main thread with one core call per
+    /// distinct period. A category that takes its subcategories' periods sums its own bookings in its
+    /// period and each subcategory as that one shows it. Rows without an entry show `categories`.
+    func refreshOwnPeriodSums() {
+        ownPeriodSumsTask?.cancel()
+        let saved = savedCategoryPeriods, mixed = mixedCategoryIDs
+        guard vault != nil, let loaded = categoriesRequest, !categories.isEmpty, !(saved.isEmpty && mixed.isEmpty) else {
+            if !categoryOwnPeriodSums.isEmpty { categoryOwnPeriodSums = [:] }
+            return
+        }
+        let loadedRange = SumRange(from: loaded.from, to: loaded.to)
+        let periods = sidebarPeriods(saved: saved, mixed: mixed)
+        var rangeOf: [Int64: SumRange] = [:]
+        for (id, p) in periods { let (from, to) = dateRange(of: p); rangeOf[id] = SumRange(from: from, to: to) }
+        // tree order (parents first) and children, for the sums of the mixed categories
+        let order = categories.map(\.id)
+        var children: [Int64: [Int64]] = [:]
+        for c in categories { if let p = c.parentId { children[p, default: []].append(c.id) } }
+        // a category needs its own entry when its range differs or a mixed one lies in its subtree
+        var affected = Set<Int64>()
+        for id in order.reversed() where rangeOf[id] != loadedRange || mixed.contains(id)
+            || (children[id] ?? []).contains(where: affected.contains) { affected.insert(id) }
+        guard !affected.isEmpty else {
+            if !categoryOwnPeriodSums.isEmpty { categoryOwnPeriodSums = [:] }
+            return
+        }
+        let ranges = Set(affected.compactMap { rangeOf[$0] })
+            .union(affected.filter(mixed.contains).flatMap { (children[$0] ?? []).compactMap { rangeOf[$0] } })
+        ownPeriodSumsTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let sums = try await self.vaultOffMain { vault -> [Int64: OwnPeriodSum] in
+                    var own: [SumRange: [Int64: Int64]] = [:], total: [SumRange: [Int64: Int64]] = [:]
+                    var other: [SumRange: [Int64: [String: Int64]]] = [:]
+                    for r in ranges {
+                        let cats = try vault.listCategoriesFilteredAmount(dateFrom: r.from, dateTo: r.to, accountIds: loaded.accounts, checked: loaded.checked, direction: loaded.direction, amountMinCents: loaded.amount.minCents, amountMaxCents: loaded.amount.maxCents, tagIds: [], untaggedOnly: false)
+                        own[r] = Dictionary(uniqueKeysWithValues: cats.map { ($0.id, $0.ownTotalCents) })
+                        total[r] = Dictionary(uniqueKeysWithValues: cats.map { ($0.id, $0.totalCents) })
+                        let currencies = try vault.categoryOtherCurrencyTotals(dateFrom: r.from, dateTo: r.to, accountIds: loaded.accounts, checked: loaded.checked, direction: loaded.direction, amountMinCents: loaded.amount.minCents, amountMaxCents: loaded.amount.maxCents, tagIds: [], untaggedOnly: false)
+                        var byID: [Int64: [String: Int64]] = [:]
+                        for a in currencies { byID[a.categoryId, default: [:]][a.currency, default: 0] += a.cents }
+                        other[r] = byID
+                    }
+                    // children first: a mixed category adds up what its subcategories show (per currency, #569)
+                    var cents: [Int64: Int64] = [:], extra: [Int64: [String: Int64]] = [:]
+                    for id in order.reversed() {
+                        guard let r = rangeOf[id] else { continue }
+                        let kids = children[id] ?? []
+                        if mixed.contains(id) {
+                            cents[id] = (own[r]?[id] ?? 0) + kids.reduce(0) { $0 + (cents[$1] ?? 0) }
+                            // its own other-currency bookings: the subtree in its range less the subcategories' subtrees
+                            var sum = other[r]?[id] ?? [:]
+                            for k in kids { for (c, v) in other[r]?[k] ?? [:] { sum[c, default: 0] -= v } }
+                            for k in kids { for (c, v) in extra[k] ?? [:] { sum[c, default: 0] += v } }
+                            extra[id] = sum.filter { $0.value != 0 }
+                        } else {
+                            cents[id] = total[r]?[id] ?? 0
+                            extra[id] = other[r]?[id] ?? [:]
+                        }
+                    }
+                    var out: [Int64: OwnPeriodSum] = [:]
+                    for id in affected {
+                        let list = (extra[id] ?? [:]).sorted { $0.key < $1.key }.map { CurrencyAmount(currency: $0.key, cents: $0.value) }
+                        out[id] = OwnPeriodSum(cents: cents[id] ?? 0, other: list)
+                    }
+                    return out
+                }
+                guard !Task.isCancelled, let sums else { return }
+                if self.categoryOwnPeriodSums != sums { self.categoryOwnPeriodSums = sums }
+            } catch {
+                // the rows keep the sums of the loaded period
+            }
+        }
+    }
+
+    /// ISO start/end of a sidebar sum (`nil` = open).
+    private struct SumRange: Hashable, Sendable {
+        let from: String?
+        let to: String?
+    }
+
     /// "Zusätzlich: −30,00 $ · …" for one KPI tile (nil: nothing in other currencies); `pick` reads the tile's value.
     func otherCurrencyText(_ pick: (CurrencyFlow) -> Int64) -> String? {
         let parts = otherCurrencyFlows.compactMap { f -> String? in
@@ -914,10 +999,12 @@ extension AppModel {
     }
 
     /// Request for the category chart: nil unless a category is selected.
-    var categoryHistoryRequest: (id: Int64, accounts: [Int64], from: String?, to: String?, keyLength: UInt32)? {
+    var categoryHistoryRequest: CategoryHistoryRequest? {
         guard case .category(let id) = sidebarSelection else { return nil }
         let (from, to) = periodRange
-        return (id, categoryAccountIDs, from, to, UInt32(effectiveCategoryBarUnit.keyLength))
+        return CategoryHistoryRequest(id: id, accounts: categoryAccountIDs, from: from, to: to,
+                                      keyLength: UInt32(effectiveCategoryBarUnit.keyLength),
+                                      ranges: categoryRanges(for: id, in: (from, to)))
     }
 
     /// Reloads the monthly sums of the selected category (cheap SQL aggregate).
@@ -928,8 +1015,8 @@ extension AppModel {
             return
         }
         runCore {
-            categoryHistory = try vault.categoryHistoryByUnit(categoryId: r.id, accountIds: r.accounts, dateFrom: r.from, dateTo: r.to, keyLength: r.keyLength)
-            categoryOtherCurrencies = try vault.categoryOtherCurrencies(categoryId: r.id, accountIds: r.accounts, dateFrom: r.from, dateTo: r.to)
+            categoryHistory = try r.history(vault)
+            categoryOtherCurrencies = try r.otherCurrencies(vault)
         }
     }
 
@@ -1173,7 +1260,7 @@ extension AppModel {
         case .userGroup(let uuid): return userGroups.first { $0.uuid == uuid }.map { (String(localized: "Summe"), $0.balanceCents) }
         case .allAccounts, .none: return (String(localized: "Verfügbar (Giro, Tagesgeld, Karten)"), liquidBalance)
         // The category total covers all accounts: no figure while accounts are filtered (#406).
-        case .category(let id): return categoryAccountIDs.isEmpty ? categories.first { $0.id == id }.map { (String(localized: "Summe im Zeitraum"), $0.totalCents) } : nil
+        case .category(let id): return categoryAccountIDs.isEmpty ? categories.first { $0.id == id }.map { (String(localized: "Summe im Zeitraum"), categoryOwnPeriodSums[id]?.cents ?? $0.totalCents) } : nil
         case .uncategorized, .documents, .newBookings, .planned, .directDebits, .subscriptions, .wealth: return nil
         }
     }

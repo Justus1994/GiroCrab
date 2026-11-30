@@ -57,6 +57,7 @@ struct InspectorSectionCard: View {
 /// Bar at the top of the inspector (#448): „Anpassen“ switches to the edit mode, which shows
 /// a hint, „Zurücksetzen“ once something changed, and „Fertig“.
 struct InspectorLayoutBar: View {
+    @Environment(\.designColors) private var designColors
     @Binding var editing: Bool
     let canReset: Bool
     let reset: () -> Void
@@ -92,7 +93,7 @@ struct InspectorLayoutBar: View {
         .padding(.top, 6)
         .padding(.bottom, 3)
         .frame(maxWidth: .infinity)
-        .background(Theme.systemBackground)
+        .background(designColors.map { Color(hex: $0.inspector) } ?? Theme.systemBackground)
     }
 }
 

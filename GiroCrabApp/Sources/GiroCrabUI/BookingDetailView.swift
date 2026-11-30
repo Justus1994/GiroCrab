@@ -3,6 +3,7 @@ import GiroCrabCore
 
 /// Column 3: permanent context & receipt inspector. See `docs/INSPEKTOR_UI.md`.
 struct InspectorView: View {
+    @Environment(\.designColors) private var designColors
     @Environment(AppModel.self) private var model
     /// Order and hidden cards (#448), see `InspectorLayout`.
     @AppStorage(InspectorLayout.defaultsKey) private var layoutValue = ""
@@ -84,7 +85,7 @@ struct InspectorView: View {
                 }
             }
         }
-        .background(Theme.systemBackground)
+        .background(designColors.map { Color(hex: $0.inspector) } ?? Theme.systemBackground)
     }
 
     private func visibleSections(for booking: Booking) -> [InspectorSection] {
@@ -160,11 +161,10 @@ struct ReceiptCard: View {
                 // follows the text size like the rest of the card (#343, UI-Audit INS-1)
                 .appFont(.largeTitle, weight: .semibold, design: .rounded, monospacedDigit: true)
                 .foregroundStyle(Money.ink(booking.amountCents))
+            // the date already heads the booking's day in the list; here only the kind of flow
             HStack(spacing: 6) {
-                Image(systemName: "calendar").foregroundStyle(Theme.tertiary)
-                Text(DateText.long(booking.bookingDate))
-                Spacer()
                 FlowBadge(flow: booking.flow)
+                Spacer()
             }
             .appFont(.caption)
             .foregroundStyle(Theme.secondary)
@@ -315,7 +315,8 @@ struct NoteCard: View {
             TextEditor(text: $draft)
                 .id(editorID)
                 .appFont(.callout)
-                .frame(minHeight: 54 * textScale, maxHeight: 120 * textScale)
+                // one line while empty: room only once a note is being written
+                .frame(minHeight: (draft.isEmpty && !focused ? 22 : 54) * textScale, maxHeight: 120 * textScale)
                 .sensitive()
                 .scrollContentBackground(.hidden)
                 .background(Theme.systemSurface)
@@ -701,6 +702,9 @@ struct CategoryGridCard: View {
     let booking: Booking
     /// Opened categories from the top level down; nil = the booking's branch.
     @State private var openPath: [Int64]?
+    /// The grid of tiles is folded to one line once a booking has a category (calmer inspector);
+    /// a click on the line opens it. Bookings without a category always show it.
+    @AppStorage("inspector.categoryGridOpen") private var gridOpen = false
 
     /// The booking's category's ancestors, plus the category itself when it
     /// has sub-categories.
@@ -728,16 +732,29 @@ struct CategoryGridCard: View {
     var body: some View {
         let path = openPath ?? currentPath
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Kategorie").appFont(.subheadline, weight: .semibold)
-                Spacer()
-                Text(booking.categoryPath.isEmpty ? model.uncategorizedLabel : booking.categoryPath)
-                    .appFont(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
-                    .sensitive(.labels)
+            let showsGrid = gridOpen || booking.categoryId == nil
+            Button { gridOpen.toggle() } label: {
+                HStack {
+                    Text("Kategorie").appFont(.subheadline, weight: .semibold)
+                    Spacer()
+                    Text(booking.categoryPath.isEmpty ? model.uncategorizedLabel : booking.categoryPath)
+                        .appFont(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                        .sensitive(.labels)
+                    // always there (hidden without a category): the header keeps its height from booking to booking
+                    Image(systemName: showsGrid ? "chevron.up" : "chevron.down")
+                        .appFont(.caption2, weight: .semibold).foregroundStyle(Theme.tertiary)
+                        .opacity(booking.categoryId == nil ? 0 : 1)
+                        .accessibilityHidden(booking.categoryId == nil)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(booking.categoryId == nil)
+            .help(showsGrid ? "Kategorien einklappen" : "Kategorie ändern")
             #if !os(macOS)
             suggestionBox
             #endif
+            if showsGrid {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104 * textScale), spacing: 6)], spacing: 6) {
                 ForEach(model.categoryTree) { node in
                     CategoryChip(category: node.category, selected: node.id == path.first, usesSystemSurface: true) {
@@ -757,6 +774,7 @@ struct CategoryGridCard: View {
                         }
                     }
                 }
+            }
             }
             #if os(macOS)
             // A late suggestion must not move the category grid under the pointer.
@@ -1038,3 +1056,4 @@ struct MultiSelectionCard: View {
         .flatSection()
     }
 }
+

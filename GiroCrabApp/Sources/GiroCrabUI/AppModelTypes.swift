@@ -220,6 +220,35 @@ struct CategorySumsRequest: Equatable {
     let amount: AmountFilter
 }
 
+/// What the chart above a category's bookings loads: one period, or each category in its own
+/// range (#425, „Zeiträume der Unterkategorien“).
+struct CategoryHistoryRequest: Sendable {
+    let id: Int64
+    let accounts: [Int64]
+    let from: String?
+    let to: String?
+    let keyLength: UInt32
+    let ranges: [CategoryRange]
+
+    func history(_ vault: Vault) throws -> [CategoryPeriodSum] {
+        ranges.isEmpty
+            ? try vault.categoryHistoryByUnit(categoryId: id, accountIds: accounts, dateFrom: from, dateTo: to, keyLength: keyLength)
+            : try vault.categoryHistoryByRanges(ranges: ranges, accountIds: accounts, keyLength: keyLength)
+    }
+
+    func otherCurrencies(_ vault: Vault) throws -> [CurrencyAmount] {
+        ranges.isEmpty
+            ? try vault.categoryOtherCurrencies(categoryId: id, accountIds: accounts, dateFrom: from, dateTo: to)
+            : try vault.categoryOtherCurrenciesByRanges(ranges: ranges, accountIds: accounts)
+    }
+}
+
+/// A category's sidebar sum in its own period (#425): EUR total and the other currencies beside it (#1049).
+struct OwnPeriodSum: Equatable, Sendable {
+    let cents: Int64
+    let other: [CurrencyAmount]
+}
+
 /// A period with the dates of `.custom` (#1413): what `AppModel.shownPeriod` holds.
 struct PeriodSetting: Equatable {
     let period: Period
@@ -324,7 +353,7 @@ extension BookingScope {
         switch self {
         case .all: return String(localized: "Alle Buchungen")
         case .everyday: return String(localized: "Alltag & Konsum")
-        case .investments: return String(localized: "Sparpläne & Perks")
+        case .investments: return String(localized: "Sparpläne")
         }
     }
     /// Short labels for narrow (compact) screens.

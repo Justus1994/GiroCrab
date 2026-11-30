@@ -101,7 +101,7 @@ struct CategorySumChart: View {
                         RectangleMark(xStart: .value("Zeitraum", b.start.addingTimeInterval(inset(b))),
                                       xEnd: .value("Zeitraum", b.end.addingTimeInterval(-inset(b))),
                                       yStart: .value("Summe", 0.0), yEnd: .value("Summe", euros(b)))
-                            .foregroundStyle(Money.ink(b.cents))
+                            .foregroundStyle(b.cents < 0 ? Theme.accent.opacity(0.55) : Theme.inflow.opacity(0.7))
                             .opacity(hit == nil || hit == b ? 0.85 : 0.35)
                             .cornerRadius(1.5)
                     }

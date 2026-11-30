@@ -1,0 +1,3 @@
+# Darstellung: Grundton + Akzentfarbe (ToneAccentPicker)
+
+Einstellungen › Darstellung: Grundton (Automatisch, Hell, Warm, Salbei, Dunkel) × Akzentfarbe (Blau, Grün, Ocker, Orange, Lila, Graphit) oder „Eigene …“ (eigenes Design mit RGB-Reglern). Live-Vorschau darunter. Jede Kombination wird geprüft (Text und Akzent ≥ 4,5:1 auf allen Spalten, `DesignColors.isReadable`); schwer lesbare sind ausgegraut. Blau mit Automatisch/Hell/Dunkel bleibt das System-Erscheinungsbild; sonst `AppAppearance.composed` mit `appearance.tone`/`appearance.accent`. Die bisherigen Designs bleiben unter „Weitere“ wählbar.

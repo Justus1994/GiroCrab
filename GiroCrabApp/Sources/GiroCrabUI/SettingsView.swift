@@ -17,6 +17,10 @@ struct SettingsView: View {
                 .settingsPane(height: 600)   // "Sprache" … "Dock und Menüleiste" + "Demo": scrolls
                 .tabItem { Label("Allgemein", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
+            AppearanceSettings()
+                .settingsPane(height: 600)
+                .tabItem { Label("Darstellung", systemImage: "paintpalette") }
+                .tag(SettingsTab.appearance)
             BankConnectionsSettings()
                 .settingsPane(height: 600)
                 .disabled(!model.isUnlocked)
@@ -75,7 +79,6 @@ struct GeneralSettings: View {
     @AppStorage(PrivacyMode.enabledKey) private var privacyMode = false
     @AppStorage(NaturalSearch.defaultsKey) private var naturalSearch = false
     @AppStorage(PrivacyMode.scopeKey) private var privacyScope = PrivacyMode.defaultScope
-    @AppStorage(AppAppearance.defaultsKey) private var appearance: AppAppearance = .system
     @AppStorage(BookingDensity.defaultsKey) private var bookingDensity: BookingDensity = .standard
     @AppStorage(SidebarDensity.defaultsKey) private var sidebarDensity: SidebarDensity = .defaultValue
 
@@ -103,21 +106,19 @@ struct GeneralSettings: View {
             LanguageSettingsSection()
             AnnouncementsSettingsSection()
             Section {
-                Picker("Erscheinungsbild", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
-                }
-                Text("Hell oder Dunkel gilt nur für GiroCrab; „System“ folgt der Einstellung des Systems.")
+                DensityPicker()
+                Text("Kompakt öffnet die aktive Buchung mit allen Details und verwendet kleinere Kontosymbole. Standard zeigt einen kurzen Verwendungszweck. Großzügig zeigt alle Buchungen ausführlich.")
                     .appFont(.caption).foregroundStyle(.secondary)
-                Picker("Buchungsdichte", selection: $bookingDensity) {
-                    ForEach(BookingDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                DisclosureGroup("Getrennt einstellen") {
+                    Picker("Buchungsliste", selection: $bookingDensity) {
+                        ForEach(BookingDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                    }
+                    Picker("Seitenleiste", selection: $sidebarDensity) {
+                        ForEach(SidebarDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                    }
+                    Text("Der Saldo steht in beiden Ansichten neben dem Kontonamen. Großzügig zeigt zusätzlich die Initialen des Kontoinhabers.")
+                        .appFont(.caption).foregroundStyle(.secondary)
                 }
-                Text("Kompakt öffnet die aktive Buchung mit allen Details. Standard zeigt einen kurzen Verwendungszweck. Großzügig zeigt alle Buchungen ausführlich.")
-                    .appFont(.caption).foregroundStyle(.secondary)
-                Picker("Seitenleiste", selection: $sidebarDensity) {
-                    ForEach(SidebarDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
-                }
-                Text("Der Saldo steht in beiden Ansichten neben dem Kontonamen. Großzügig zeigt die Bank unter dem Namen und bei mehreren Kontoinhabern deren Initialen. Kompakt verwendet kleinere Kontosymbole und zeigt Konten einzeilig, außer bei gleichnamigen Konten und Suchtreffern.")
-                    .appFont(.caption).foregroundStyle(.secondary)
                 #if os(macOS)
                 // iOS: the system's Dynamic Type setting (Einstellungen › Anzeige & Helligkeit).
                 Picker("Schriftgröße", selection: $textSize) {
@@ -136,8 +137,8 @@ struct GeneralSettings: View {
                     Toggle("Suche in natürlicher Sprache", isOn: $naturalSearch)
                         .help("Versteht Angaben wie „Lebensmittel letzten Monat über 50 €“. Läuft vollständig auf diesem Gerät; an das Modell gehen nur Suchtext, heutiges Datum und Kategorienamen.")
                 }
-                Toggle("Auswertungen in der Übersicht anzeigen", isOn: $showStatistics)
-                Text("Blendet die Kennzahlen (Konsumausgaben, Investiert, Einnahmen, Fixkosten offen) und die Cashflow-Karte über der Buchungsliste aus. Das Diagramm hat mit „Diagramm anzeigen“ einen eigenen Schalter. Budgets bleiben unabhängig und haben ebenfalls einen eigenen Schalter. Auch im Menü Ansicht umschaltbar.")
+                HeaderModePicker()
+                Text("Voll zeigt Kennzahlen, Diagramm und Cashflow über der Buchungsliste, Kompakt nur eine Zeile mit den Kennzahlen, Aus nichts davon. Das Diagramm lässt sich im Menü Ansicht zusätzlich einzeln ein- und ausblenden; Budgets haben einen eigenen Schalter.")
                     .appFont(.caption).foregroundStyle(.secondary)
                 Toggle("Budgets anzeigen", isOn: $showBudgets)
                 Text("Wer keine Monatsbudgets nutzt, blendet die Budget-Karte und „Monatsbudget festlegen …“ ganz aus. Auch im Menü Ansicht umschaltbar.")
@@ -240,12 +241,13 @@ struct BalanceChartSettingsSection: View {
 
 /// Tabs of the settings window (macOS) / sheet (iOS).
 enum SettingsTab: Hashable {
-    case general, banks, merchants, documents, security, externalAccess, updates
+    case general, appearance, banks, merchants, documents, security, externalAccess, updates
 
     /// `--demo-settings <name>` (screenshots).
     init?(demoName: String) {
         switch demoName {
         case "general": self = .general
+        case "appearance": self = .appearance
         case "banks": self = .banks
         case "credentials": self = .banks   // FinTS registration now lives under "Banken"
         case "merchants": self = .merchants
@@ -472,6 +474,7 @@ struct DocumentFolderSettings: View {
                     .appFont(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("Automatischer Abruf").appSectionHeader() }
+            CashReceiptSettings()
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
