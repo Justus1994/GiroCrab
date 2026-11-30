@@ -65,7 +65,7 @@ struct CategoryAssignMenu: View {
 /// The category tree as nested menus: a category with sub-categories opens
 /// them, a leaf is assigned (as in the inspector's grid). `current` is checked;
 /// picking it again changes nothing (it would turn a rule's category manual).
-private struct CategoryMenuItems: View {
+struct CategoryMenuItems: View {
     let nodes: [CategoryNode]
     let parent: Int64?
     let current: Int64?

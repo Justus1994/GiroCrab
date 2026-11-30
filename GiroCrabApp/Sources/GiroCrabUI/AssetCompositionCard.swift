@@ -65,6 +65,9 @@ struct SliceCompositionCard<Grouping: View, Footer: View>: View {
     @AppStorage private var displayRaw: String
     /// "Alle anzeigen": the "Weitere (n)" slice is unfolded into its positions.
     @State private var showAll = false
+    /// Size of the drawing, changed with the grip under it (100 = standard).
+    @AppStorage("wealth.compositionSize") private var storedSize = 100.0
+    @State private var liveSize: Double?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.textScale) private var textScale
     @Environment(\.reportRedaction) private var redaction
@@ -105,6 +108,10 @@ struct SliceCompositionCard<Grouping: View, Footer: View>: View {
                     .first { filter != nil && $0.memberKeys == filter }?.id
                 CompositionDrawing(display: display.wrappedValue, all: all, total: total, currency: currency,
                                    foldsRing: foldsRing, showAll: showAll, selected: selected, select: choose)
+                    .environment(\.compositionSize, CGFloat((liveSize ?? storedSize) / 100))
+                #if os(macOS)
+                ChartResizeGrip(stored: $storedSize, live: $liveSize, range: 70...220, standard: 100)
+                #endif
                 if CompositionDrawing.isFolded(display.wrappedValue, all: all, foldsRing: foldsRing) || showAll {
                     Button { withAnimation(Motion.animation(.easeInOut(duration: 0.2))) { showAll.toggle() } } label: {
                         Label(showAll ? String(localized: "Weniger anzeigen") : String(localized: "Alle \(all.count) anzeigen"),

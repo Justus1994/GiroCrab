@@ -52,6 +52,7 @@ extension AppModel {
             return
         }
         showCategory(categoryID, on: Set(bookingIDs))
+        offerMerchantRule(categoryID, bookingIDs: bookingIDs)
         // Merchant histories count categories: keep the shown one until the new one is in.
         refreshSelectedBookingHistory()
         // Rule counts and the investment dashboard: reload only when on screen,
@@ -499,6 +500,53 @@ extension AppModel {
             enabled: true,
             matchCount: 0
         )
+    }
+
+    /// The plain merchant rule "immer so einordnen" made for this booking's payee: a keyword rule on
+    /// the counterparty with the same pattern and direction as `newRuleDraft` would build.
+    func merchantRule(for booking: Booking) -> Rule? {
+        let draft = newRuleDraft(from: booking)
+        guard !draft.pattern.isEmpty else { return nil }
+        return rules.first {
+            $0.field == .counterparty && $0.matchKind == .keyword && $0.accountIds.isEmpty
+                && $0.pattern.caseInsensitiveCompare(draft.pattern) == .orderedSame
+                && $0.minAmountCents == draft.minAmountCents && $0.maxAmountCents == draft.maxAmountCents
+        }
+    }
+
+    /// After one booking got a category by hand: ask once whether the payee's future bookings should
+    /// always get it (a plain merchant rule), unless such a rule already does that or the user said no.
+    private func offerMerchantRule(_ categoryID: Int64?, bookingIDs: [Booking.ID]) {
+        guard bookingIDs.count == 1, let categoryID, !AppDefaults.store.bool(forKey: CategoryRulePrompt.offKey),
+              let booking = bookings.first(where: { $0.id == bookingIDs[0] }) ?? (stickyBooking?.id == bookingIDs[0] ? stickyBooking : nil),
+              let category = categories.first(where: { $0.id == categoryID }) else { categoryRulePrompt = nil; return }
+        let name = newRuleDraft(from: booking).pattern
+        guard !name.isEmpty else { categoryRulePrompt = nil; return }
+        ensureRulesLoaded()
+        if let rule = merchantRule(for: booking), rule.enabled, rule.categoryId == categoryID { categoryRulePrompt = nil; return }
+        categoryRulePrompt = CategoryRulePrompt(booking: booking, categoryID: categoryID, categoryName: category.name, payee: name)
+    }
+
+    /// Loads the rules once for the inspector's "immer so einordnen" (they load lazily otherwise).
+    func ensureRulesLoaded() {
+        if rulesStale || rules.isEmpty { reloadRules() }
+    }
+
+    /// "Künftige Buchungen immer so einordnen" in the inspector: on = a merchant rule with the booking's
+    /// category (made or moved to it, applied to uncategorised bookings only), off = that rule removed.
+    func setAlwaysCategorize(_ on: Bool, for booking: Booking) async {
+        guard let categoryID = booking.categoryId else { return }
+        ensureRulesLoaded()
+        let existing = merchantRule(for: booking)
+        if on {
+            var rule = existing ?? newRuleDraft(from: booking)
+            rule.categoryId = categoryID
+            rule.enabled = true
+            do { _ = try await saveRule(rule, onlyUncategorized: true) } catch { errorMessage = describe(error) }
+        } else if let existing {
+            deleteRule(existing.id)
+        }
+        reloadRules()
     }
 
     func openRuleEditor(from booking: Booking? = nil) {

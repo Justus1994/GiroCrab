@@ -89,6 +89,7 @@ struct AccountsSectionHeader: View {
     @Environment(AppModel.self) private var model
     var open: Bool = true
     var toggle: () -> Void = {}
+    @State private var hovering = false
 
     var body: some View {
         @Bindable var model = model
@@ -104,6 +105,7 @@ struct AccountsSectionHeader: View {
                     .foregroundStyle(Theme.secondary)
                     .onTapGesture(perform: toggle)
                 Spacer()
+                SidebarBlockGripSlot(block: .accounts, visible: hovering)
                 if model.hasArchivedAccounts {
                     Button { withAnimation(Motion.animation(.easeInOut(duration: 0.15))) { model.showArchivedAccounts.toggle() } } label: {
                         Image(systemName: model.showArchivedAccounts ? "archivebox.fill" : "archivebox")
@@ -128,6 +130,7 @@ struct AccountsSectionHeader: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(Theme.secondary)
+            .onHover { hovering = $0 }
             // same height in every view (#596): the buttons only exist under „Gruppen“
             .frame(minHeight: 18)
             Picker("Konten anzeigen nach", selection: $model.accountView) {

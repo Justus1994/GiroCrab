@@ -83,6 +83,7 @@ public final class AppModel {
             categoriesRequest = categorySumsRequest
             categoriesAwaitRefresh = false
             refreshOtherCurrencies()
+            refreshOwnPeriodSums()
         }
     }
     /// What `categories` were loaded for: a column without a booking list reloads them only
@@ -99,6 +100,12 @@ public final class AppModel {
     /// "Zusätzlich" in the KPI tiles (#1049): the same tiles for each currency other than EUR.
     var otherCurrencyFlows: [CurrencyFlow] = []
     @ObservationIgnored var otherCurrenciesTask: Task<Void, Never>?
+    /// Sidebar sums of the categories whose own period (or the general one) differs from the period
+    /// `categories` were loaded for (#425): every category shows its own period, whatever the column shows.
+    var categoryOwnPeriodSums: [Int64: OwnPeriodSum] = [:]
+    @ObservationIgnored var ownPeriodSumsTask: Task<Void, Never>?
+    /// Bumped when a category's „Zeiträume der Unterkategorien“ switch changes (#425), so views redraw.
+    var subcategoryPeriodsRevision = 0
     /// Live tags in list order with their booking counts (#228).
     var tags: [GiroCrabCore.Tag] = []
     var categoryTree: [CategoryNode] = []
@@ -182,6 +189,7 @@ public final class AppModel {
         didSet {
             // Without a background load the column follows at once; otherwise when the load publishes.
             defer { if selectionLoadTask == nil { showSelection() } }
+            if oldValue != sidebarSelection, !navigatingHistory { recordNavigation(selection: oldValue) }
             if oldValue != sidebarSelection {
                 oldValue.flatMap { sidebarRowSelections[$0] }?.isSelected = false
                 sidebarSelection.flatMap { sidebarRowSelections[$0] }?.isSelected = true
@@ -193,10 +201,11 @@ public final class AppModel {
             // Any other choice in the sidebar ends the merchant list (#495).
             if !appliesMerchantFocus { merchantFocus = nil; merchantFocusReturn = nil }
             listLimit = Self.defaultListLimit
-            // A category with its own default period switches to it; that load covers the selection too (#425).
-            if !keepsPeriodOnCategorySelection, case .category(let id)? = sidebarSelection,
-               let saved = categoryPeriod(id), saved != period {
-                period = saved
+            // A category with its own default period switches to it; leaving it returns to the general
+            // period, so one category's period never moves the other views (#425). That load covers the selection too.
+            if !keepsPeriodOnCategorySelection, !appliesMerchantFocus, oldValue != sidebarSelection,
+               let target = periodOnSelection(from: oldValue), target != period {
+                period = target
                 return
             }
             guard !resetsSelectionBeforeReloadAll else { return }
@@ -305,6 +314,21 @@ public final class AppModel {
     var scopeCategoryIDs: Set<Int64>?
     @ObservationIgnored var scopeCategoryTask: Task<Void, Never>?
 
+    /// "Künftig immer so einordnen?" after a category change (`CategoryRulePromptBar`); nil = none shown.
+    var categoryRulePrompt: CategoryRulePrompt?
+    /// "Finanzübersicht für die Bank" and "Steuer-Jahresübersicht" sheets (from the Auswertung).
+    /// The page in the booking column next to the list: Auswertung, Finanzübersicht (Bank), Steuer
+    /// (top tabs, docs/AUSWERTUNG_UI.md); `.list` = the bookings.
+    var mainPage: MainPage = .list {
+        didSet { if mainPage != oldValue, !navigatingHistory { recordNavigation(page: oldValue) } }
+    }
+    var showsAnalysis: Bool { mainPage == .analysis }
+    /// Back / forward through the views (toolbar arrows, ⌘[ ⌘]): earlier selections and pages.
+    var backHistory: [NavigationPoint] = []
+    var forwardHistory: [NavigationPoint] = []
+    @ObservationIgnored var navigatingHistory = false
+    /// The start page was chosen once for this launch (`applyLaunchPage`).
+    @ObservationIgnored var launchPageApplied = false
     var scope: BookingScope = .all {
         didSet {
             guard scope != oldValue else { return }
@@ -317,6 +341,8 @@ public final class AppModel {
             reloadListInBackground()
         }
     }
+    /// The period of every view but a category with its own period (#425); the one remembered across launches.
+    @ObservationIgnored var generalPeriod: Period = .all
     var period: Period = .all {
         didSet {
             if oldValue != period { requestStreamTop(); dropMultiSelection() }
@@ -1150,7 +1176,7 @@ public final class AppModel {
         if !options.demoSeed {
             // The last chosen period (#840); no vault yet, so its reload is a no-op.
             // Demo starts keep `.all` for reproducible screenshots.
-            if let saved = Self.storedPeriod { period = saved }
+            if let saved = Self.storedPeriod { period = saved; generalPeriod = saved }
             // Normal start: zero I/O and no FFI here. The first frame shows the loading view;
             // everything else (language, vault check, demo seeding) runs in `bootstrap()`.
             vaultState = .starting
@@ -1167,6 +1193,13 @@ public final class AppModel {
             switch options.initialView {
             case "alltag": scope = .everyday
             case "sparplaene", "sparpläne", "investments": scope = .investments
+            case "home", "uebersicht", "übersicht": mainPage = .home
+            case "notfallmappe", "emergency": mainPage = .emergency
+            case "kategorie", "category":
+                if let c = categories.first(where: { $0.depth == 0 && $0.totalCents < 0 }) { sidebarSelection = .category(c.id) }
+            case "auswertung", "analysis": mainPage = .analysis
+            case "bank": mainPage = .analysis; AppDefaults.store.set(true, forKey: AnalysisView.bankKey)
+            case "steuer", "tax": mainPage = .tax
             case "belege", "documents": sidebarSelection = .documents
             case "geplant", "planned": sidebarSelection = .planned
             case "neu", "new": sidebarSelection = .newBookings
@@ -1288,6 +1321,8 @@ public final class AppModel {
             // Export dialog on the current view's demo bookings.
             period = Period.previousMonth()
             openBookingExport()
+        case "finance-report": mainPage = .analysis; AppDefaults.store.set(true, forKey: AnalysisView.bankKey)
+        case "tax-report": mainPage = .tax
         case "print":
             // Print dialog (GitHub #53) on last month's demo bookings.
             period = Period.previousMonth()

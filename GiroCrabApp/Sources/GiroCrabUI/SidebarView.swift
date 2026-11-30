@@ -30,61 +30,15 @@ struct SidebarView: View {
         { withAnimation(Motion.animation(.easeInOut(duration: 0.15))) { flag.wrappedValue.toggle() } }
     }
 
-    var body: some View {
-        @Bindable var model = model
-        SidebarSelectionList(density: density) {
-            // Pages across all accounts that are opened daily or as a starting point stay above the
-            // account tree: with many accounts they must not end up below the visible part.
-            // „Neue Umsätze“ (#352)
-            HStack(spacing: DisclosureChevron.gap) {
-                SidebarLeadingSlot()
-                SidebarNavigationIcon(systemName: "tray.full")
-                Text("Neue Umsätze").fontWeight(.medium).appDefaultFont()
-                Spacer()
-            }
-            .badge(model.newCount)
-            .tag(SidebarItem.newBookings)
-            .listRowInsets(Self.rowInsets)
-            .contextMenu {
-                Button("Alle Buchungen als gelesen markieren", systemImage: "checkmark.circle") { model.markAllChecked(accountIDs: model.allAccounts.map(\.id)) }
-                    .disabled(model.newCount == 0)
-            }
-            // „Vermögen“ (#348): the counterpart of „Alle Konten“
-            HStack(spacing: DisclosureChevron.gap) {
-                SidebarLeadingSlot()
-                SidebarNavigationIcon(systemName: "chart.pie")
-                Text("Vermögen").fontWeight(.medium).appDefaultFont()
-                Spacer()
-            }
-            .tag(SidebarItem.wealth)
-            .listRowInsets(Self.rowInsets)
-            if !model.allAccounts.isEmpty {
-                AccountsSectionHeader(open: !accountsCollapsed, toggle: toggler($accountsCollapsed))
-                    .listRowInsets(Self.rowInsets)
-            }
-            if !accountsCollapsed || model.allAccounts.isEmpty {
-            // the root of the account tree
-            // no system badge here: it took the room of the name („All…“); „Neue Umsätze“ and the accounts show the count
-            AllAccountsRow()
-                .modifier(SidebarRowMinHeight())
-                .listRowInsets(Self.rowInsets)
-                .tag(SidebarItem.allAccounts)
-                .contextMenu {
-                    Button("Alle Buchungen als gelesen markieren", systemImage: "checkmark.circle") { model.markAllChecked(accountIDs: model.allAccounts.map(\.id)) }
-                        .disabled(model.newCount == 0)
-                }
-            if model.showsAccountTree {
-                Group {
-                    switch model.accountView {
-                    case .byGroup: userGroupRows
-                    case .byBank: bankGroupRows
-                    case .byKind: kindGroupRows
-                    }
-                }
-            }
-            }
-            // payments and documents are used less often: below the accounts, each under its heading
-            SidebarCaption("Zahlungen", open: !paymentsCollapsed, toggle: toggler($paymentsCollapsed))
+    @AppStorage(EmergencyFolder.updatedKey) private var emergencyUpdated = ""
+    @AppStorage(SidebarBlock.orderKey) private var blockOrderRaw = ""
+    /// The earlier setting of the categories block alone, read once into the order.
+    @AppStorage(SidebarBlock.legacyCategoriesKey) private var legacyCategoriesRaw = ""
+
+    @ViewBuilder private var paymentsBlock: some View {
+            // the order of the blocks is the user's (grip ⠿ on each header, `SidebarBlock`)
+            SidebarCaption("Zahlungen", block: .payments, open: !paymentsCollapsed, toggle: toggler($paymentsCollapsed))
+                .modifier(SidebarBlockHeader(block: .payments))
             if !paymentsCollapsed {
             // „Geplant“ (#240): ordered at the bank, not booked yet
             HStack(spacing: DisclosureChevron.gap) {
@@ -116,27 +70,35 @@ struct SidebarView: View {
             .tag(SidebarItem.subscriptions)
             .listRowInsets(Self.rowInsets)
             }
-            SidebarCaption("Dokumente", open: !documentsCollapsed, toggle: toggler($documentsCollapsed))
-            if !documentsCollapsed {
-            HStack(spacing: DisclosureChevron.gap) {
-                SidebarLeadingSlot()
-                SidebarNavigationIcon(systemName: "doc.on.doc")
-                Text("Belege & Postbox").fontWeight(.medium).appDefaultFont()
-                Spacer()
-            }
-            .badge(model.unseenDocumentCount)
-            .contextMenu {
-                Button("Alle als gelesen markieren") { model.markAllDocumentsSeen() }
-                    .disabled(model.unseenDocumentCount == 0)
-            }
-            .tag(SidebarItem.documents)
-            .listRowInsets(Self.rowInsets)
-            }
-            // The MoneyMoney import is an action, not a place: it lives in
-            // Ablage › Vorhandene Daten importieren …, the command palette and
-            // the welcome card (HIG: sidebar rows are navigation destinations).
+    }
 
-
+    @ViewBuilder private var accountsBlock: some View {
+            if !model.allAccounts.isEmpty {
+                AccountsSectionHeader(open: !accountsCollapsed, toggle: toggler($accountsCollapsed))
+                    .listRowInsets(Self.rowInsets)
+                    .modifier(SidebarBlockHeader(block: .accounts))
+            }
+            if !accountsCollapsed || model.allAccounts.isEmpty {
+            // the root of the account tree
+            // no system badge here: it took the room of the name („All…“); „Neue Umsätze“ and the accounts show the count
+            AllAccountsRow()
+                .modifier(SidebarRowMinHeight())
+                .listRowInsets(Self.rowInsets)
+                .tag(SidebarItem.allAccounts)
+                .contextMenu {
+                    Button("Alle Buchungen als gelesen markieren", systemImage: "checkmark.circle") { model.markAllChecked(accountIDs: model.allAccounts.map(\.id)) }
+                        .disabled(model.newCount == 0)
+                }
+            if model.showsAccountTree {
+                Group {
+                    switch model.accountView {
+                    case .byGroup: userGroupRows
+                    case .byBank: bankGroupRows
+                    case .byKind: kindGroupRows
+                    }
+                }
+            }
+            }
             let pending = model.connections.filter { c in !model.allAccounts.contains { $0.connectionId == c.id } }
             if !pending.isEmpty {
                 Section("Neue Bankzugänge") {
@@ -162,6 +124,49 @@ struct SidebarView: View {
                 }
             }
 
+    }
+
+    @ViewBuilder private var documentsBlock: some View {
+            SidebarCaption("Dokumente", block: .documents, open: !documentsCollapsed, toggle: toggler($documentsCollapsed))
+                .modifier(SidebarBlockHeader(block: .documents))
+            if !documentsCollapsed {
+            HStack(spacing: DisclosureChevron.gap) {
+                SidebarLeadingSlot()
+                SidebarNavigationIcon(systemName: "doc.on.doc")
+                Text("Belege & Postbox").fontWeight(.medium).appDefaultFont()
+                Spacer()
+            }
+            .badge(model.unseenDocumentCount)
+            .contextMenu {
+                Button("Alle als gelesen markieren") { model.markAllDocumentsSeen() }
+                    .disabled(model.unseenDocumentCount == 0)
+            }
+            .tag(SidebarItem.documents)
+            .listRowInsets(Self.rowInsets)
+            // the emergency folder: a page, not a selection (like „Übersicht“); „!“ once a year
+            Button { model.showEmergencyFolder() } label: {
+                HStack(spacing: DisclosureChevron.gap) {
+                    SidebarLeadingSlot()
+                    SidebarNavigationIcon(systemName: "cross.case")
+                    Text("Notfallmappe").fontWeight(.medium).appDefaultFont()
+                    Spacer()
+                    if EmergencyFolder.isDue(emergencyUpdated) {
+                        Text(verbatim: "!").appFont(.caption2, weight: .bold).foregroundStyle(Theme.warning)
+                            .frame(width: 18, height: 16).background(Capsule().fill(Theme.warning.opacity(0.15)))
+                            .help("Seit über einem Jahr nicht aktualisiert")
+                    }
+                }
+                .contentShape(Rectangle())
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6).fill(model.mainPage == .emergency ? Theme.accent.opacity(0.14) : .clear))
+            }
+            .buttonStyle(.plain)
+            .listRowInsets(Self.rowInsets)
+            }
+    }
+
+    /// „Kategorien“ with its tree: placed where the user dragged it (header grip ⠿ or its menu).
+    @ViewBuilder private var categoriesBlock: some View {
             // a plain row styled like the group headers (not a List section
             // header, whose small caption style can't match them)
             CategoriesHeader()
@@ -215,6 +220,59 @@ struct SidebarView: View {
                             : (model.scopeCategoryIDs.map { model.categoryTree.limited(to: $0) } ?? []),
                         depth: 0
                     )
+                }
+            }
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        SidebarSelectionList(density: density) {
+            // Pages across all accounts that are opened daily or as a starting point stay above the
+            // account tree: with many accounts they must not end up below the visible part.
+            // „Übersicht“: the start page (docs/STARTSEITE_UI.md); not a selection of its own, so a button
+            Button { model.showHome() } label: {
+                HStack(spacing: DisclosureChevron.gap) {
+                    SidebarLeadingSlot()
+                    SidebarNavigationIcon(systemName: "house")
+                    Text("Übersicht").fontWeight(.medium).appDefaultFont()
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6).fill(model.mainPage == .home ? Theme.accent.opacity(0.14) : .clear))
+            }
+            .buttonStyle(.plain)
+            .listRowInsets(Self.rowInsets)
+            // „Neue Umsätze“ (#352)
+            HStack(spacing: DisclosureChevron.gap) {
+                SidebarLeadingSlot()
+                SidebarNavigationIcon(systemName: "tray.full")
+                Text("Neue Umsätze").fontWeight(.medium).appDefaultFont()
+                Spacer()
+            }
+            .badge(model.newCount)
+            .tag(SidebarItem.newBookings)
+            .listRowInsets(Self.rowInsets)
+            .contextMenu {
+                Button("Alle Buchungen als gelesen markieren", systemImage: "checkmark.circle") { model.markAllChecked(accountIDs: model.allAccounts.map(\.id)) }
+                    .disabled(model.newCount == 0)
+            }
+            // „Vermögen“ (#348): the counterpart of „Alle Konten“
+            HStack(spacing: DisclosureChevron.gap) {
+                SidebarLeadingSlot()
+                SidebarNavigationIcon(systemName: "chart.pie")
+                Text("Vermögen").fontWeight(.medium).appDefaultFont()
+                Spacer()
+            }
+            .tag(SidebarItem.wealth)
+            .listRowInsets(Self.rowInsets)
+            // the blocks in the user's order (grip ⠿ on each header, or its menu)
+            ForEach(SidebarBlock.order(blockOrderRaw, legacyCategories: legacyCategoriesRaw), id: \.self) { block in
+                switch block {
+                case .payments: paymentsBlock
+                case .accounts: accountsBlock
+                case .documents: documentsBlock
+                case .categories: categoriesBlock
                 }
             }
         }
@@ -689,6 +747,8 @@ private struct SidebarSelectionList<Content: View>: View {
     @Environment(AppModel.self) private var model
     #if os(macOS)
     @FocusState private var focused: Bool
+    #else
+    @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @Environment(\.textScale) private var textScale
     let density: SidebarDensity
@@ -701,7 +761,9 @@ private struct SidebarSelectionList<Content: View>: View {
 
     var body: some View {
         #if os(macOS)
-        let list = List(selection: Binding(get: { model.sidebarSelection }, set: { model.selectFromSidebar($0) })) {
+        // on the start page / emergency folder no list row is highlighted (their own row is)
+        let list = List(selection: Binding(get: { model.mainPage == .home || model.mainPage == .emergency ? nil : model.sidebarSelection },
+                                           set: { model.selectFromSidebar($0) })) {
             // The first row starts at the height of the middle column's heading (#1544), e.g. „Belege & Postbox“:
             // just below the toolbar, which also keeps the traffic lights / sidebar toggle clear.
             // The list's own top margin does that; an extra row (the earlier 28 pt one) could not be
@@ -723,8 +785,10 @@ private struct SidebarSelectionList<Content: View>: View {
             list.listStyle(.sidebar)
         }
         #else
-        @Bindable var model = model
-        List(selection: $model.interactiveSidebarSelection) { content }
+        // iPad: on the start page / emergency folder no list row is highlighted (their own row is);
+        // a tapped row leaves those pages. iPhone: the selection pushes the detail, so it stays as is.
+        List(selection: Binding(get: { sizeClass == .regular && (model.mainPage == .home || model.mainPage == .emergency) ? nil : model.interactiveSidebarSelection },
+                                set: { model.selectFromSidebar($0) })) { content }
             .listStyle(.sidebar)
         #endif
     }
@@ -1337,10 +1401,13 @@ private struct CategoryIconColorPopover: ViewModifier {
 /// Heading of a group of sidebar pages, in the style of the „Konten“ heading. Not selectable.
 private struct SidebarCaption: View {
     let title: LocalizedStringKey
+    var block: SidebarBlock? = nil
     let open: Bool
     let toggle: () -> Void
-    init(_ title: LocalizedStringKey, open: Bool, toggle: @escaping () -> Void) {
+    @State private var hovering = false
+    init(_ title: LocalizedStringKey, block: SidebarBlock? = nil, open: Bool, toggle: @escaping () -> Void) {
         self.title = title
+        self.block = block
         self.open = open
         self.toggle = toggle
     }
@@ -1355,7 +1422,9 @@ private struct SidebarCaption: View {
                 .appFont(.caption, weight: .semibold)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if let block { SidebarBlockGrip(block: block, visible: hovering) }
         }
+        .onHover { hovering = $0 }
         .foregroundStyle(Theme.secondary)
         .padding(.top, 10)
         .contentShape(Rectangle())
@@ -1374,6 +1443,7 @@ private struct SidebarLeadingSlot: View {
 
 private struct CategoriesHeader: View {
     @Environment(AppModel.self) private var model
+    @State private var hovering = false
 
     var body: some View {
         let open = !model.categoriesCollapsed
@@ -1391,7 +1461,10 @@ private struct CategoriesHeader: View {
                 .appFont(.caption, weight: .semibold)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            SidebarBlockGrip(block: .categories, visible: hovering)
         }
+        .onHover { hovering = $0 }
+        .modifier(SidebarBlockHeader(block: .categories))
         .foregroundStyle(Theme.secondary)
         .padding(.top, 10)
         .contentShape(Rectangle())
@@ -1448,4 +1521,113 @@ private struct CategoryChipToggle: View {
     }
 
     private var hiddenIDs: Set<Int64> { ViewLayout.hiddenCategoryChipAccounts(raw: hiddenRaw) }
+}
+
+/// The blocks of the sidebar below „Übersicht“, „Neue Umsätze“ and „Vermögen“, in the user's order
+/// (docs/SEITENLEISTE_UI.md): each header has a grip ⠿ to drag it onto another header, and a menu.
+enum SidebarBlock: String, CaseIterable {
+    case payments, accounts, documents, categories
+    static let orderKey = "sidebar.blockOrder"
+    static let legacyCategoriesKey = "sidebar.categoriesPlacement"
+    static let dragPrefix = "girocrab-sidebar-block:"
+
+    var title: String {
+        switch self {
+        case .payments: String(localized: "Zahlungen")
+        case .accounts: String(localized: "Konten")
+        case .documents: String(localized: "Dokumente")
+        case .categories: String(localized: "Kategorien")
+        }
+    }
+
+    var dragPayload: String { Self.dragPrefix + rawValue }
+
+    /// The stored order; without one, the earlier place of „Kategorien“ (top, beforeAccounts,
+    /// beforeDocuments, end) or the standard. Missing blocks keep their standard place at the end.
+    static func order(_ raw: String, legacyCategories: String = "") -> [SidebarBlock] {
+        var stored = raw.split(separator: ",").compactMap { SidebarBlock(rawValue: String($0)) }
+        if stored.isEmpty {
+            switch legacyCategories {
+            case "top": stored = [.categories, .payments, .accounts, .documents]
+            case "beforeAccounts": stored = [.payments, .categories, .accounts, .documents]
+            case "beforeDocuments": stored = [.payments, .accounts, .categories, .documents]
+            default: break
+            }
+        }
+        var seen = Set<SidebarBlock>()
+        let unique = stored.filter { seen.insert($0).inserted }
+        return unique + allCases.filter { !seen.contains($0) }
+    }
+
+    static func encode(_ order: [SidebarBlock]) -> String { order.map(\.rawValue).joined(separator: ",") }
+
+    /// `block` moved to the place of `target` (it then stands right above it).
+    static func move(_ block: SidebarBlock, before target: SidebarBlock, in order: [SidebarBlock]) -> [SidebarBlock] {
+        guard block != target else { return order }
+        var o = order.filter { $0 != block }
+        o.insert(block, at: o.firstIndex(of: target) ?? o.endIndex)
+        return o
+    }
+
+    /// One place up (-1) or down (+1).
+    static func shift(_ block: SidebarBlock, by step: Int, in order: [SidebarBlock]) -> [SidebarBlock] {
+        var o = order
+        guard let i = o.firstIndex(of: block), o.indices.contains(i + step) else { return o }
+        o.swapAt(i, i + step)
+        return o
+    }
+}
+
+/// Grip ⠿ on a block header: drag the whole block onto another header.
+private struct SidebarBlockGrip: View {
+    let block: SidebarBlock
+    let visible: Bool
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 9, weight: .bold))
+            .frame(width: 16, height: 16)
+            .contentShape(Rectangle())
+            .opacity(visible ? 1 : 0)
+            .draggable(block.dragPayload) { Text(block.title).padding(6) }
+            .help(String(localized: "Ziehen, um den Block „\(block.title)“ zu verschieben"))
+    }
+}
+
+/// A block header: other blocks can be dropped on it (they then stand above it); right click moves it.
+private struct SidebarBlockHeader: ViewModifier {
+    let block: SidebarBlock
+    @AppStorage(SidebarBlock.orderKey) private var orderRaw = ""
+    @AppStorage(SidebarBlock.legacyCategoriesKey) private var legacyRaw = ""
+    @State private var targeted = false
+
+    private var order: [SidebarBlock] { SidebarBlock.order(orderRaw, legacyCategories: legacyRaw) }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if targeted { Rectangle().fill(Theme.accent).frame(height: 2) }
+            }
+            .dropDestination(for: String.self) { items, _ in
+                guard let s = items.first, s.hasPrefix(SidebarBlock.dragPrefix),
+                      let dragged = SidebarBlock(rawValue: String(s.dropFirst(SidebarBlock.dragPrefix.count))) else { return false }
+                orderRaw = SidebarBlock.encode(SidebarBlock.move(dragged, before: block, in: order))
+                return true
+            } isTargeted: { targeted = $0 && (GroupDrag.draggedString?.hasPrefix(SidebarBlock.dragPrefix) ?? false) }
+            .contextMenu {
+                Button("„\(block.title)“ nach oben", systemImage: "arrow.up") { orderRaw = SidebarBlock.encode(SidebarBlock.shift(block, by: -1, in: order)) }
+                    .disabled(order.first == block)
+                Button("„\(block.title)“ nach unten", systemImage: "arrow.down") { orderRaw = SidebarBlock.encode(SidebarBlock.shift(block, by: 1, in: order)) }
+                    .disabled(order.last == block)
+                Divider()
+                Button("Reihenfolge zurücksetzen") { orderRaw = SidebarBlock.encode(SidebarBlock.allCases); legacyRaw = "" }
+            }
+    }
+}
+
+/// The grip for headers defined outside this file (the accounts header).
+struct SidebarBlockGripSlot: View {
+    let block: SidebarBlock
+    let visible: Bool
+    var body: some View { SidebarBlockGrip(block: block, visible: visible) }
 }

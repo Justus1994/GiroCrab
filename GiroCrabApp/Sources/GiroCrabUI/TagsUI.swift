@@ -428,8 +428,6 @@ struct BookingTagMarkers: View {
                             .frame(maxWidth: 110 * textScale, alignment: .leading)
                     }
                     .help(redaction.contains(.personal) ? "" : t.name)
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(Capsule().fill(Theme.secondary.opacity(0.12)))
                 }
                 if tags.count > 2 {
                     TagOverflowBadge(tags: tags)

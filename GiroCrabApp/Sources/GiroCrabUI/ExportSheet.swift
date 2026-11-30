@@ -714,7 +714,7 @@ private struct ExportAccountPicker: View {
                     if allOn { selectedIDs.subtract(ids) } else { selectedIDs.formUnion(ids) }
                 } label: {
                     Image(systemName: allOn ? "checkmark.square.fill" : (chosen.isEmpty ? "square" : "minus.square.fill"))
-                        .foregroundStyle(chosen.isEmpty ? Color.secondary : Color.accentColor)
+                        .foregroundStyle(chosen.isEmpty ? Color.secondary : Theme.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(allOn ? "Alle von \(group.bank) abwählen" : "Alle von \(group.bank) wählen"))
@@ -738,7 +738,7 @@ private struct ExportAccountPicker: View {
                 Image(systemName: singleChoice
                       ? (on ? "largecircle.fill.circle" : "circle")
                       : (on ? "checkmark.square.fill" : "square"))
-                    .foregroundStyle(on ? Color.accentColor : .secondary)
+                    .foregroundStyle(on ? Theme.accent : .secondary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(account.name).lineLimit(1).sensitive()
                     if !usable {

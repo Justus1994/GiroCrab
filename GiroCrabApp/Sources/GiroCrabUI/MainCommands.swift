@@ -197,13 +197,11 @@ struct AppCommands: Commands {
 struct ViewCommands: Commands {
     let model: AppModel
     @AppStorage(ViewLayout.inspectorKey) private var showInspector = true
-    @AppStorage(ViewLayout.statisticsKey) private var showStatistics = true
-    @AppStorage(ViewLayout.budgetsKey) private var showBudgets = true
     @AppStorage(ViewLayout.runningBalanceKey) private var showRunningBalance = false
     @AppStorage(ViewLayout.lastFetchKey) private var showLastFetch = false
-    @AppStorage(ViewLayout.compactHeaderKey) private var compactHeader = false
     @AppStorage(BalanceChartStyle.defaultsKey) private var chartStyle: BalanceChartStyle = .line
     @AppStorage(ViewLayout.headerChartCollapsedKey) private var chartCollapsed = false
+    @AppStorage(StreamCard.hiddenKey) private var hiddenCards = ""
     @AppStorage(AppTextSize.defaultsKey) private var textSize: AppTextSize = .standard
     @AppStorage(PrivacyMode.enabledKey) private var privacyMode = false
 
@@ -212,23 +210,33 @@ struct ViewCommands: Commands {
             Button(showInspector ? "Informationen ausblenden" : "Informationen einblenden") { showInspector.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(!model.isUnlocked)
-            Toggle("Auswertungen anzeigen", isOn: $showStatistics)
+            Divider()
+            // the header: how much of it, and its chart (type, forecast)
+            HeaderModePicker()
                 .disabled(!model.isUnlocked)
-            Toggle("Budgets anzeigen", isOn: $showBudgets)
-                .disabled(!model.isUnlocked)
-            Toggle("Saldo anzeigen", isOn: $showRunningBalance)
-                .disabled(!model.isUnlocked)
-            Toggle("Kopfbereich minimieren", isOn: $compactHeader)
-                .disabled(!model.isUnlocked)
-            Toggle("Letzten Abruf anzeigen", isOn: $showLastFetch)
-                .disabled(!model.isUnlocked)
-            // the header chart (#634, #1760): its own switch, independent of „Auswertungen anzeigen“
-            Toggle("Diagramm anzeigen", isOn: Binding(get: { !chartCollapsed }, set: { chartCollapsed = !$0 }))
-                .disabled(!model.isUnlocked)
-            Picker("Diagramm", selection: $chartStyle) {
-                ForEach(BalanceChartStyle.allCases) { Text($0.title).tag($0) }
+            Menu("Diagramm") {
+                Toggle("Diagramm anzeigen", isOn: Binding(get: { !chartCollapsed }, set: { chartCollapsed = !$0 }))
+                Picker("Diagrammart", selection: $chartStyle) {
+                    ForEach(BalanceChartStyle.allCases) { Text($0.title).tag($0) }
+                }
+                Divider()
+                Menu("Prognose") { ForecastToggle() }
             }
             .disabled(!model.isUnlocked)
+            Toggle("Letzten Abruf anzeigen", isOn: $showLastFetch)
+                .disabled(!model.isUnlocked)
+            Divider()
+            // the booking list: the tiles above it and the balance in it
+            Menu("Kacheln über den Buchungen") {
+                ForEach(StreamCard.allCases) { card in
+                    Toggle(card.title, isOn: Binding(get: { !StreamCard.hidden(hiddenCards).contains(card) },
+                                                     set: { hiddenCards = StreamCard.setHidden(card, !$0, in: hiddenCards) }))
+                }
+            }
+            .disabled(!model.isUnlocked)
+            Toggle("Saldo in der Liste anzeigen", isOn: $showRunningBalance)
+                .disabled(!model.isUnlocked)
+            Divider()
             // Hides amounts (or all personal data, Einstellungen › Allgemein).
             Toggle("Privatmodus", isOn: $privacyMode)
                 .keyboardShortcut("h", modifiers: [.command, .shift])

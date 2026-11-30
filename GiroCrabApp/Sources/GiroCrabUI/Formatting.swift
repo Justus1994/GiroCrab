@@ -109,7 +109,14 @@ enum Theme {
     /// focus rings use it too. With the system default "Multicolour" everyone
     /// sees the brand blue; if someone picks another accent in System Settings ›
     /// Appearance, macOS applies that one app-wide instead.
-    static let accent = Color.accentColor
+    /// A colour design's accent (Einstellungen › Darstellung) replaces it; resolved when drawn.
+    static let accent: Color = {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { _ in DesignAccent.nsColor ?? .controlAccentColor })
+        #else
+        Color(uiColor: UIColor { _ in DesignAccent.uiColor ?? .tintColor })
+        #endif
+    }()
     /// Fill under a value line (balance history, depot value): the accent fading out downwards.
     static let chartAreaFill = LinearGradient(colors: [accent.opacity(0.14), accent.opacity(0.01)], startPoint: .top, endPoint: .bottom)
     /// Soft selection/highlight fill in the current accent colour – brand blue by
@@ -119,10 +126,10 @@ enum Theme {
         Color(nsColor: NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
                 .map { $0 == .darkAqua || $0 == .accessibilityHighContrastDarkAqua } ?? false
-            return NSColor.controlAccentColor.withAlphaComponent(dark ? 0.28 : 0.13)
+            return (DesignAccent.nsColor ?? NSColor.controlAccentColor).withAlphaComponent(dark ? 0.28 : 0.13)
         })
         #else
-        Color.accentColor.opacity(0.15)
+        accent.opacity(0.15)
         #endif
     }()
     static let loan = loanSpec.color

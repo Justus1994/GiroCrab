@@ -52,13 +52,16 @@ fn is_account_number_query(compact: &str) -> bool {
     compact.chars().all(|c| c.is_ascii_digit())
 }
 
-/// WHERE clause "booking `t` belongs to the categories `cat_match`" (e.g. `= ?3`,
-/// `IS NULL`), split-aware like `planning::effective_sql`: an unsplit booking by
-/// its own category, a split booking only by the categories of its parts.
+/// WHERE clause "booking `t` belongs to the categories `cat_match`", a condition on the
+/// column `{col}` (e.g. `{col} = ?3`, `{col} IS NULL`), split-aware like
+/// `planning::effective_sql`: an unsplit booking by its own category, a split booking
+/// only by the categories of its parts.
 fn category_match_sql(cat_match: &str) -> String {
+    let own = cat_match.replace("{col}", "t.category_id");
+    let part = cat_match.replace("{col}", "sp.category_id");
     format!(
-        "((t.category_id {cat_match} AND NOT EXISTS (SELECT 1 FROM transaction_splits sp WHERE sp.transaction_id = t.id)) \
-         OR EXISTS (SELECT 1 FROM transaction_splits sp WHERE sp.transaction_id = t.id AND sp.category_id {cat_match}))"
+        "(({own} AND NOT EXISTS (SELECT 1 FROM transaction_splits sp WHERE sp.transaction_id = t.id)) \
+         OR EXISTS (SELECT 1 FROM transaction_splits sp WHERE sp.transaction_id = t.id AND {part}))"
     )
 }
 
@@ -121,6 +124,28 @@ fn security_issuer_logo(name: &str) -> Option<(&'static str, &'static str)> {
     ]
     .into_iter()
     .find_map(|(prefix, domain, color)| name.starts_with(prefix).then_some((domain, color)))
+}
+
+/// Condition on `{col}` for `BookingFilter::category_ranges` (#425): the booking (or split part)
+/// is in one of the categories, dated within that category's own range. Binds into `args`.
+fn category_ranges_sql(ranges: &[CategoryRange], args: &mut Vec<Box<dyn ToSql>>) -> String {
+    let ors: Vec<String> = ranges
+        .iter()
+        .map(|r| {
+            args.push(Box::new(r.category_id));
+            let mut parts = vec![format!("{{col}} = ?{}", args.len())];
+            if let Some(from) = r.date_from.as_ref().filter(|s| !s.is_empty()) {
+                args.push(Box::new(from.clone()));
+                parts.push(format!("t.booking_date >= ?{}", args.len()));
+            }
+            if let Some(to) = r.date_to.as_ref().filter(|s| !s.is_empty()) {
+                args.push(Box::new(to.clone()));
+                parts.push(format!("t.booking_date <= ?{}", args.len()));
+            }
+            format!("({})", parts.join(" AND "))
+        })
+        .collect();
+    format!("({})", ors.join(" OR "))
 }
 
 /// Adds merchant, flow kind, payment method and clean purpose to a booking.
@@ -604,7 +629,10 @@ impl Vault {
         // to the categories of its parts (never to its own category), and only the
         // parts of the filtered category count in the KPI sums (`share_sql`).
         let cat_match: Option<String> = if filter.uncategorized_only {
-            Some("IS NULL".into())
+            Some("{col} IS NULL".into())
+        } else if !filter.category_ranges.is_empty() {
+            // each category in its own range (#425); the filter's own dates still bound the whole
+            Some(category_ranges_sql(&filter.category_ranges, &mut args))
         } else if let Some(cat) = filter.category_id {
             args.push(Box::new(cat));
             let n = args.len();
@@ -612,9 +640,9 @@ impl Vault {
                 cte = format!(
                     "WITH RECURSIVE sub(id) AS (SELECT ?{n} UNION ALL SELECT c.id FROM categories c JOIN sub ON c.parent_id = sub.id WHERE c.deleted_ms IS NULL) "
                 );
-                Some("IN (SELECT id FROM sub)".into())
+                Some("{col} IN (SELECT id FROM sub)".into())
             } else {
-                Some(format!("= ?{n}"))
+                Some(format!("{{col}} = ?{n}"))
             }
         } else {
             None
@@ -630,7 +658,8 @@ impl Vault {
                     None => (String::new(), String::new()),
                 };
                 format!(
-                    "COALESCE((SELECT SUM(sp.amount_cents{part}) FROM transaction_splits sp WHERE sp.transaction_id = t.id AND sp.category_id {m}), t.amount_cents{whole})"
+                    "COALESCE((SELECT SUM(sp.amount_cents{part}) FROM transaction_splits sp WHERE sp.transaction_id = t.id AND {}), t.amount_cents{whole})",
+                    m.replace("{col}", "sp.category_id")
                 )
             }
             None => match &refund_scope {
@@ -2012,6 +2041,76 @@ mod paging_tests {
         // undo restores exactly the touched bookings
         v.set_checked_for_ids(ids, false).unwrap();
         assert_eq!(v.list_transactions(unchecked).unwrap().total_count, before);
+        let _ = std::fs::remove_file(p);
+    }
+
+    #[test]
+    fn category_ranges_keep_each_category_in_its_own_period() {
+        // #425: "Zeiträume der Unterkategorien" – one filter, every category in its own range
+        let (v, p) = demo();
+        let cats = v.list_categories(None, None).unwrap();
+        let leaves: Vec<i64> = cats
+            .iter()
+            .filter(|c| c.transaction_count > 1 && !cats.iter().any(|k| k.parent_id == Some(c.id)))
+            .map(|c| c.id)
+            .collect();
+        let (a, b) = (leaves[0], leaves[1]);
+        let of = |cat: i64| {
+            v.list_transactions(BookingFilter {
+                category_id: Some(cat),
+                ..Default::default()
+            })
+            .unwrap()
+        };
+        // a only from its newest booking's day, b in all its bookings
+        let a_from = of(a).transactions[0].booking_date.clone();
+        let one = |cat: i64, from: Option<String>| BookingFilter {
+            category_id: Some(cat),
+            date_from: from,
+            ..Default::default()
+        };
+        let a_part = v.list_transactions(one(a, Some(a_from.clone()))).unwrap();
+        let b_all = v.list_transactions(one(b, None)).unwrap();
+        assert!(
+            a_part.total_count < of(a).total_count,
+            "the range must narrow a"
+        );
+        let ranges = vec![
+            CategoryRange {
+                category_id: a,
+                date_from: Some(a_from.clone()),
+                date_to: None,
+            },
+            CategoryRange {
+                category_id: b,
+                date_from: None,
+                date_to: None,
+            },
+        ];
+        let mixed = v
+            .list_transactions(BookingFilter {
+                category_ranges: ranges.clone(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(mixed.total_count, a_part.total_count + b_all.total_count);
+        let sum = |page: &BookingPage| page.income_cents + page.expense_cents;
+        assert_eq!(sum(&mixed), sum(&a_part) + sum(&b_all));
+        // the chart bars add up the same way
+        let bars: i64 = v
+            .category_history_by_ranges(ranges, vec![], 7)
+            .unwrap()
+            .iter()
+            .map(|s| s.cents)
+            .sum();
+        let single = |cat: i64, from: Option<String>| -> i64 {
+            v.category_history_by_unit(cat, vec![], from, None, 7)
+                .unwrap()
+                .iter()
+                .map(|s| s.cents)
+                .sum()
+        };
+        assert_eq!(bars, single(a, Some(a_from)) + single(b, None));
         let _ = std::fs::remove_file(p);
     }
 

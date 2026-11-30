@@ -20,6 +20,7 @@ struct InvestmentDashboardView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 PlanGrid(dashboard: d)
+                SavingsOutlookCards(dashboard: d)
                 if d.hasPerks {
                     PerksCard(dashboard: d)
                 }

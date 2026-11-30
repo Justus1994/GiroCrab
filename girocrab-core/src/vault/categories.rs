@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 
 use super::Vault;
 use crate::error::{CoreError, CoreResult};
@@ -422,6 +422,87 @@ impl Vault {
         Ok(out)
     }
 
+    /// Like `category_history_by_unit`, each category (without subcategories) in its own range
+    /// (#425, "Zeiträume der Unterkategorien"): the bars of a main category whose subcategories
+    /// keep their own periods. Same bar widths; months without bookings are left out.
+    pub fn category_history_by_ranges(
+        &self,
+        ranges: Vec<CategoryRange>,
+        account_ids: Vec<i64>,
+        key_length: u32,
+    ) -> Result<Vec<CategoryPeriodSum>, CoreError> {
+        let key_length = if matches!(key_length, 4 | 10) {
+            key_length
+        } else {
+            7
+        };
+        if ranges.is_empty() {
+            return Ok(Vec::new());
+        }
+        let db = self.db()?;
+        let (condition, values) = Self::ranges_condition(&ranges);
+        let account_clause = Self::account_clause(&account_ids);
+        let sql = format!(
+            "SELECT substr(booking_date, 1, {key_length}) AS m, SUM(amount_cents) FROM {}
+             WHERE {condition}{account_clause}
+             GROUP BY m ORDER BY m",
+            self.effective_sql(
+                &db,
+                ", t.account_id AS account_id",
+                crate::planning::sums_condition(account_ids.len()),
+                &account_ids,
+            )?,
+        );
+        let mut stmt = db.prepare(&sql)?;
+        let out = stmt
+            .query_map(params_from_iter(values), |r| {
+                Ok(CategoryPeriodSum {
+                    period: r.get(0)?,
+                    cents: r.get(1)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(out)
+    }
+
+    /// Like `category_other_currencies`, each category (without subcategories) in its own range (#425).
+    pub fn category_other_currencies_by_ranges(
+        &self,
+        ranges: Vec<CategoryRange>,
+        account_ids: Vec<i64>,
+    ) -> Result<Vec<CurrencyAmount>, CoreError> {
+        if account_ids.len() == 1 || ranges.is_empty() {
+            return Ok(Vec::new());
+        }
+        let db = self.db()?;
+        if !crate::planning::has_other_currencies(&db)? {
+            return Ok(Vec::new());
+        }
+        let (condition, values) = Self::ranges_condition(&ranges);
+        let account_clause = Self::account_clause(&account_ids);
+        let sql = format!(
+            "SELECT upper(currency), SUM(amount_cents) FROM {}
+             WHERE {condition}{account_clause}
+             GROUP BY upper(currency) ORDER BY upper(currency)",
+            self.effective_sql(
+                &db,
+                ", t.account_id AS account_id, t.currency AS currency",
+                " AND upper(t.currency) NOT IN ('', 'EUR')",
+                &account_ids,
+            )?,
+        );
+        let mut stmt = db.prepare(&sql)?;
+        let out = stmt
+            .query_map(params_from_iter(values), |r| {
+                Ok(CurrencyAmount {
+                    currency: r.get(0)?,
+                    cents: r.get(1)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(out)
+    }
+
     /// "Zusätzlich" next to the sidebar totals (#1049): per category (with its subcategories) and
     /// currency other than EUR, what `list_categories_filtered_amount` leaves out. Takes the same
     /// filters; empty for a single account, and without a query when no booking has another currency.
@@ -700,6 +781,41 @@ impl Vault {
         crate::sync_merge::soft_delete_categories(&tx, id)?;
         tx.commit()?;
         Ok(())
+    }
+}
+
+impl Vault {
+    /// `(category_id = ? AND booking_date >= ? …) OR …` over `effective_sql` rows, with its
+    /// bound values in order (#425).
+    fn ranges_condition(ranges: &[CategoryRange]) -> (String, Vec<rusqlite::types::Value>) {
+        use rusqlite::types::Value;
+        let mut values: Vec<Value> = Vec::new();
+        let ors: Vec<String> = ranges
+            .iter()
+            .map(|r| {
+                values.push(Value::Integer(r.category_id));
+                let mut parts = vec![format!("category_id = ?{}", values.len())];
+                if let Some(from) = r.date_from.as_ref().filter(|s| !s.is_empty()) {
+                    values.push(Value::Text(from.clone()));
+                    parts.push(format!("booking_date >= ?{}", values.len()));
+                }
+                if let Some(to) = r.date_to.as_ref().filter(|s| !s.is_empty()) {
+                    values.push(Value::Text(to.clone()));
+                    parts.push(format!("booking_date <= ?{}", values.len()));
+                }
+                format!("({})", parts.join(" AND "))
+            })
+            .collect();
+        (format!("({})", ors.join(" OR ")), values)
+    }
+
+    /// ` AND account_id IN (…)` for a non-empty account list, else nothing.
+    fn account_clause(account_ids: &[i64]) -> String {
+        if account_ids.is_empty() {
+            return String::new();
+        }
+        let list: Vec<String> = account_ids.iter().map(i64::to_string).collect();
+        format!(" AND account_id IN ({})", list.join(","))
     }
 }
 
