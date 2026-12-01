@@ -23781,6 +23781,17 @@
         }
       }
     },
+    "Kacheln ausgeblendet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiles hidden"
+          }
+        }
+      }
+    },
     "Kacheln über den Buchungen" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -361,6 +361,19 @@ private struct StreamAnalysisCards: View {
                 case .budgets: cards.budgets
                 }
             }
+            if shown.isEmpty {
+                // everything hidden: a quiet way back where the cards were (also Darstellung › Kacheln über den Buchungen)
+                HStack(spacing: 6) {
+                    Text("Kacheln ausgeblendet").foregroundStyle(Theme.tertiary)
+                    Button("Einblenden") { hiddenCards = "" }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent)
+                    Spacer()
+                }
+                .appFont(.caption)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 6)
+            } else {
             VStack(spacing: 0) {
                 ForEach(Array(shown.enumerated()), id: \.element) { i, card in
                     if i > 0 { Divider() }
@@ -378,6 +391,7 @@ private struct StreamAnalysisCards: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.border))
             .padding(.bottom, 6)
+            }
     }
 }
 
