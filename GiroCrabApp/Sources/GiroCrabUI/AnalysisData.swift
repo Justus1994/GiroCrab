@@ -163,34 +163,67 @@ enum HouseholdStatement {
 
     private static func isTransfer(_ c: GiroCrabCore.Category) -> Bool { c.name.lowercased().contains("umbuchung") }
 
+    /// A category (with its subcategories) and what came in and went out in it.
+    private struct Branch {
+        var id: Int64?
+        var name: String
+        var income: Int64
+        var spent: Int64
+    }
+
+    private static func group(of name: String) -> String? {
+        let name = name.lowercased()
+        return groups.first { g in g.keywords.contains { name.contains($0) } }?.title
+    }
+
     /// `income` / `expenses`: `list_categories_filtered_amount` with the direction set; amounts are
     /// divided by `months` (1 = the totals of the period).
+    ///
+    /// Categories that only hold the others together are taken apart: one above everything
+    /// ("1.0 Buchungen") and the only one for spending below it ("1.2 Ausgaben"). What came back
+    /// in the latter is a refund, not a source of income.
     static func make(income: [GiroCrabCore.Category], expenses: [GiroCrabCore.Category], months: Int) -> Statement {
         let n = Int64(max(1, months))
-        let topIncome = income.filter { $0.parentId == nil && !isTransfer($0) && $0.totalCents > 0 }
-        // a single income category ("Einnahmen") says little: show its subcategories instead
-        var incomeSource = topIncome
-        if topIncome.count == 1, let only = topIncome.first {
-            let kids = income.filter { $0.parentId == only.id && $0.totalCents > 0 }
-            let rest = only.totalCents - kids.reduce(0) { $0 + $1.totalCents }
-            incomeSource = kids
-            if rest > 0 {
-                var other = only
-                other.name = String(localized: "Sonstige Einnahmen")
-                other.ownTotalCents = rest
-                other.totalCents = rest
-                other.transactionCount = 0
-                incomeSource.append(other)
-            }
+        let incomeById = Dictionary(income.map { ($0.id, max(0, $0.totalCents)) }, uniquingKeysWith: { a, _ in a })
+        let spentById = Dictionary(expenses.map { ($0.id, max(0, -$0.totalCents)) }, uniquingKeysWith: { a, _ in a })
+        var seen = Set<Int64>()
+        let below = Dictionary(grouping: (income + expenses).filter { seen.insert($0.id).inserted }, by: \.parentId)
+
+        func branches(_ parent: Int64?) -> [Branch] {
+            (below[parent] ?? []).filter { !isTransfer($0) }
+                .map { Branch(id: $0.id, name: $0.name, income: incomeById[$0.id] ?? 0, spent: spentById[$0.id] ?? 0) }
+                .filter { $0.income > 0 || $0.spent > 0 }
         }
-        let incomeLines = incomeSource.map { Line(name: $0.name, cents: $0.totalCents / n) }.sorted { $0.cents > $1.cents }
+        func hasChildren(_ b: Branch) -> Bool { b.id.map { !branches($0).isEmpty } ?? false }
+        /// The subcategories, and as one more branch what is booked on the category itself.
+        func parts(_ b: Branch) -> [Branch] {
+            guard let id = b.id else { return [b] }
+            let all = below[id] ?? [] // transfers included: they are not part of the rest either
+            let rest = Branch(id: nil, name: b.name, income: b.income - all.reduce(0) { $0 + (incomeById[$1.id] ?? 0) },
+                              spent: b.spent - all.reduce(0) { $0 + (spentById[$1.id] ?? 0) })
+            return branches(id) + (rest.income > 0 || rest.spent > 0 ? [rest] : [])
+        }
+
+        var level = branches(nil)
+        while level.count == 1, let only = level.first, only.income > 0, only.spent > 0, group(of: only.name) == nil, hasChildren(only) {
+            level = parts(only)
+        }
+        let spending = level.filter { $0.spent > $0.income }
+        let holder = spending.count == 1 && group(of: spending[0].name) == nil && hasChildren(spending[0]) ? spending[0] : nil
+
+        // a single income category ("Einnahmen") says little: show its subcategories instead
+        var sources = level.filter { $0.income > 0 && (holder == nil || $0.id != holder?.id) }
+        if sources.count == 1, hasChildren(sources[0]) { sources = parts(sources[0]).filter { $0.income > 0 } }
+        var incomeByName: [String: Int64] = [:]
+        for b in sources { incomeByName[b.id == nil ? String(localized: "Sonstige Einnahmen") : b.name, default: 0] += b.income }
+        if let holder, holder.income > 0 { incomeByName[String(localized: "Erstattungen"), default: 0] += holder.income }
+        let incomeLines = incomeByName.map { Line(name: $0.key, cents: $0.value / n) }
+            .sorted { ($1.cents, $0.name) < ($0.cents, $1.name) }
+
         var byGroup: [String: Int64] = [:]
         let living = String(localized: "Lebenshaltung")
-        for c in expenses where c.parentId == nil && !isTransfer(c) && c.totalCents < 0 {
-            let name = c.name.lowercased()
-            let group = groups.first { g in g.keywords.contains { name.contains($0) } }?.title ?? living
-            byGroup[group, default: 0] += -c.totalCents
-        }
+        let spent = level.flatMap { b in holder != nil && b.id == holder?.id ? parts(b) : [b] }
+        for b in spent where b.spent > 0 { byGroup[group(of: b.name) ?? living, default: 0] += b.spent }
         let order = groups.map(\.title) + [living]
         let expenseLines = order.compactMap { title in byGroup[title].map { Line(name: title, cents: $0 / n) } }
         return Statement(income: incomeLines, expenses: expenseLines)

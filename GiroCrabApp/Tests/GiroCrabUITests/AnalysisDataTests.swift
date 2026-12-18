@@ -10,6 +10,33 @@ final class AnalysisDataTests: XCTestCase {
                               transactionCount: 1, budgetCents: nil, role: nil, effectiveRole: total > 0 ? .income : .consumption, inheritedRole: total > 0 ? .income : .consumption)
     }
 
+    /// Everything below one category ("1.0 Buchungen"): the statement lists what is in it, refunds are no source of income.
+    func testStatementLooksBelowOneCategoryForEverything() {
+        func tree(_ amounts: [Int64: Int64]) -> [GiroCrabCore.Category] {
+            [(1, nil, "1.0 Buchungen"), (2, 1, "1.1 Einnahmen"), (3, 2, "Gehalt"), (4, 2, "Zinsen"), (5, 1, "1.2 Ausgaben"),
+             (6, 5, "Wohnen & Energie"), (7, 5, "Lebensmittel"), (8, 5, "Versicherungen"), (9, 1, "1.3 Umbuchungen")]
+                .map { category($0.0, parent: $0.1, total: amounts[$0.0] ?? 0, name: $0.2) }
+        }
+        let income = tree([1: 342_000, 2: 320_000, 3: 300_000, 4: 15_000, 5: 2_000, 7: 2_000, 9: 20_000])
+        let expenses = tree([1: -175_000, 5: -155_000, 6: -90_000, 7: -40_000, 8: -24_000, 9: -20_000])
+        let s = HouseholdStatement.make(income: income, expenses: expenses, months: 1)
+        XCTAssertEqual(s.income, [.init(name: "Gehalt", cents: 300_000), .init(name: "Zinsen", cents: 15_000),
+                                  .init(name: "Sonstige Einnahmen", cents: 5_000), .init(name: "Erstattungen", cents: 2_000)])
+        XCTAssertEqual(s.expenses, [.init(name: "Wohnen und Nebenkosten", cents: 90_000), .init(name: "Versicherungen", cents: 24_000),
+                                    .init(name: "Lebenshaltung", cents: 41_000)])
+        XCTAssertEqual(s.surplus, 167_000, "transfers count neither way, nothing is lost")
+    }
+
+    func testStatementKeepsSeparateMainCategories() {
+        let income = [category(1, total: 300_000, name: "Einnahmen"), category(2, parent: 1, total: 300_000, name: "Gehalt"),
+                      category(3, total: 0, name: "Wohnen"), category(4, total: 0, name: "Lebensmittel")]
+        let expenses = [category(1), category(3, total: -90_000, name: "Wohnen"), category(4, total: -40_000, name: "Lebensmittel"),
+                        category(5, parent: 4, total: -40_000, name: "Autohof-Imbiss")]
+        let s = HouseholdStatement.make(income: income, expenses: expenses, months: 1)
+        XCTAssertEqual(s.income, [.init(name: "Gehalt", cents: 300_000)])
+        XCTAssertEqual(s.expenses, [.init(name: "Wohnen und Nebenkosten", cents: 90_000), .init(name: "Lebenshaltung", cents: 40_000)])
+    }
+
     func testTopLevelSlicesAreLargestFirstAndKnowTheirChildren() {
         let now = [category(1, total: -30_000, name: "Wohnen"), category(2, total: -50_000, name: "Lebensmittel"),
                    category(3, parent: 2, total: -20_000, name: "Supermarkt"), category(4, total: 0, name: "Leer")]

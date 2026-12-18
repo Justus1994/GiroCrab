@@ -23,3 +23,7 @@ oder ein Konto). Der Buchungs-Inspektor ist in dieser Ansicht ausgeblendet.
   Information wie die Farbe.
 - Beträge `.sensitive(.amounts)`, Kategorienamen `.sensitive(.labels)`.
 - Nur Euro-Beträge (wie die Kategoriesummen der Seitenleiste); Buchungen ohne Kategorie erscheinen nicht.
+
+## Haushaltsrechnung bei einer Kategorie für alles
+
+Liegt alles unter einer Kategorie („1.0 Buchungen“ mit „1.1 Einnahmen“ und „1.2 Ausgaben“), schlüsseln „GuV“ und „Für die Bank“ nach den Unterkategorien auf (`HouseholdStatement.make`). Geldeingänge in Ausgaben-Kategorien stehen als „Erstattungen“, Umbuchungen zählen auch dort nicht.
