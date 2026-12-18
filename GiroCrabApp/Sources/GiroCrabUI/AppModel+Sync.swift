@@ -387,7 +387,7 @@ extension AppModel {
             return .account(id)
         case .userGroup(let uuid) where !uuid.isEmpty:
             return .group(uuid)
-        case .documents, .wealth:
+        case .documents, .receipts, .wealth:
             return .none
         default:
             return .all

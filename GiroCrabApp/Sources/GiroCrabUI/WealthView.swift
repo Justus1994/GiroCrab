@@ -330,6 +330,9 @@ struct WealthView: View {
     @AppStorage(BalanceChartStyle.defaultsKey) private var cashChartStyle: BalanceChartStyle = .line
     @AppStorage(BalanceBarUnit.defaultsKey) private var cashBarUnit: BalanceBarUnit = .automatic
     @AppStorage("wealth.cashChartCollapsed") private var cashChartCollapsed = false
+    /// Height of the cash chart, changed with the grip under it.
+    @AppStorage("wealth.cashChartHeight") private var cashChartHeight = 120.0
+    @State private var cashChartLive: Double?
     @State private var history: [DailyBalance] = []
     /// Value history of the depots shown in the securities tab (`Vault.depotValueHistory`).
     @State private var depotHistory: [DepotValuePoint] = []
@@ -1896,7 +1899,9 @@ struct WealthView: View {
                         )
                     }
                 }
-                .frame(height: 120)
+                .chartTextScale(height: cashChartLive ?? cashChartHeight, standard: 120, base: textScale)
+                .frame(height: cashChartLive ?? cashChartHeight)
+                ChartResizeGrip(stored: $cashChartHeight, live: $cashChartLive, range: 80...480, standard: 120)
             }
             HeaderChartControls(collapsed: $cashChartCollapsed) {
                 if cashChartStyle == .bars {

@@ -28,23 +28,20 @@ final class RunningBalanceTests: XCTestCase {
         }
     }
 
-    func testSettingLoadsBalancesForAccountsOnly() async throws {
+    /// The day headers always show the day's closing balance of an account selection; the setting only
+    /// adds the balance after every row (the view's choice), so the balances load either way.
+    func testBalancesLoadForAccountsOnly() async throws {
         let account = try XCTUnwrap(model.allAccounts.first { $0.kind == .checking })
         model.sidebarSelection = .account(account.id)
-        XCTAssertTrue(model.listBalances.bookings.isEmpty, "off by default")
+        try await waitUntil { !model.listBalances.days.isEmpty }
+        XCTAssertFalse(model.listBalances.days.isEmpty, "the day headers show a balance without the setting")
+        XCTAssertTrue(model.listFilter.withBalances)
         XCTAssertFalse(model.currentFilter.withBalances)
-
-        AppDefaults.store.set(true, forKey: ViewLayout.runningBalanceKey)
-        try await waitUntil { !model.listBalances.bookings.isEmpty }
-        XCTAssertFalse(model.listBalances.days.isEmpty)
         // the newest booked row carries today's balance of the account
         let newest = try XCTUnwrap(model.bookings.first { !$0.isPending })
         let balance = try XCTUnwrap(model.listBalances.bookings[newest.id])
         XCTAssertEqual(balance.text, Money.format(balance.cents, currency: account.currency))
         XCTAssertEqual(model.listBalances.currency, account.currency)
-        // only the list's own pages pay for the balances
-        XCTAssertTrue(model.listFilter.withBalances)
-        XCTAssertFalse(model.currentFilter.withBalances)
 
         // a category lists rows of accounts it does not name: no balances, also not in the CSV
         let category = try XCTUnwrap(model.categories.first)
@@ -60,9 +57,5 @@ final class RunningBalanceTests: XCTestCase {
         let accountExport = try await model.loadExportPage(
             accountIDs: nil, period: .all, bookingIDs: nil, options: nil, withBalances: true)
         XCTAssertFalse(try XCTUnwrap(accountExport).balances.isEmpty)
-        AppDefaults.store.set(false, forKey: ViewLayout.runningBalanceKey)
-        try await waitUntil { model.listBalances.bookings.isEmpty }
-        XCTAssertTrue(model.listBalances.bookings.isEmpty)
-        XCTAssertTrue(model.listBalances.days.isEmpty)
     }
 }

@@ -7,60 +7,53 @@ import AppKit
 /// Einstellungen: Bankzugänge, eigene FinTS-Produkt-ID und API-Schlüssel
 /// (im verschlüsselten SQLCipher-Tresor), Händlererkennung und -Logos, Sicherheit.
 struct SettingsView: View {
+    #if os(iOS)
     @Environment(AppModel.self) private var model
     @State private var showKeySheet = false
+    #endif
 
     var body: some View {
+        #if os(macOS)
+        MacSettingsView()
+        #else
+        tabs
+        #endif
+    }
+
+    #if os(iOS)
+    private var tabs: some View {
         @Bindable var model = model
-        TabView(selection: $model.settingsTab) {
+        return TabView(selection: $model.settingsTab) {
             GeneralSettings()
-                .settingsPane(height: 560)
+                .settingsPane()
                 .tabItem { Label("Allgemein", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
             AppearanceSettings()
-                .settingsPane(height: 620)
+                .settingsPane()
                 .tabItem { Label("Darstellung", systemImage: "paintbrush") }
                 .tag(SettingsTab.appearance)
             BankConnectionsSettings()
-                .settingsPane(height: 600)
+                .settingsPane()
                 .disabled(!model.isUnlocked)
                 .tabItem { Label("Banken", systemImage: "building.columns") }
                 .tag(SettingsTab.banks)
             MerchantRecognitionSettings()
-                .settingsPane(height: 640)   // the bundled list scrolls
+                .settingsPane()
                 .disabled(!model.isUnlocked)
                 .tabItem { Label("Händler", systemImage: "storefront") }
                 .tag(SettingsTab.merchants)
-            #if os(macOS)
-            DocumentFolderSettings()
-                .settingsPane(height: 420)
-                .disabled(!model.isUnlocked)
-                .tabItem { Label("Dokumente", systemImage: "doc.on.doc") }
-                .tag(SettingsTab.documents)
-            #endif
             SecuritySettings(showKeySheet: $showKeySheet)
-                .settingsPane(height: 760)   // incl. "Sicherheitssperre für Bankverbindungen"
+                .settingsPane()
                 .tabItem { Label("Sicherheit", systemImage: "lock.shield") }
                 .tag(SettingsTab.security)
-            #if os(macOS)
-            ExternalAccessSettings()
-                .settingsPane(height: 640)
-                .disabled(!model.isUnlocked)
-                .tabItem { Label("Analyse", systemImage: "chart.bar.doc.horizontal") }
-                .tag(SettingsTab.externalAccess)
-            UpdateSettings()
-                .settingsPane(height: 420)
-                .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
-                .tag(SettingsTab.updates)
-            #endif
         }
-        #if os(iOS)
         .navigationTitle("Einstellungen")
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
+    #endif
 }
 
+#if os(iOS)
 /// App behavior and per-device preferences.
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
@@ -130,7 +123,6 @@ struct GeneralSettings: View {
 }
 
 struct AppearanceSettings: View {
-    @AppStorage(ViewLayout.statisticsKey) private var showStatistics = true
     @AppStorage(ViewLayout.budgetsKey) private var showBudgets = true
     @AppStorage(ViewLayout.runningBalanceKey) private var showRunningBalance = false
     @AppStorage(ViewLayout.lastFetchKey) private var showLastFetch = false
@@ -138,18 +130,16 @@ struct AppearanceSettings: View {
     @AppStorage(AppTextSize.defaultsKey) private var textSize: AppTextSize = .standard
     @AppStorage(PrivacyMode.enabledKey) private var privacyMode = false
     @AppStorage(PrivacyMode.scopeKey) private var privacyScope = PrivacyMode.defaultScope
-    @AppStorage(AppAppearance.defaultsKey) private var appearance: AppAppearance = .system
     @AppStorage(AppSurfaceStyle.defaultsKey) private var surfaceStyle: AppSurfaceStyle = .tinted
     @AppStorage(ViewLayout.reduceTransparencyKey) private var reduceTransparency = false
     @AppStorage(BookingDensity.defaultsKey) private var bookingDensity: BookingDensity = .standard
     @AppStorage(SidebarDensity.defaultsKey) private var sidebarDensity: SidebarDensity = .defaultValue
+    @AppStorage(SidebarSymbols.coloredKey) private var coloredSidebarSymbols = false
 
     var body: some View {
         Form {
+            DesignSettingsSections()
             Section {
-                Picker("Erscheinungsbild", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
-                }
                 SettingsInfoRow("Farbstil", help: Text("Ändert die Farbe von Buchungsliste, Seitenleiste und Infobereich. Eigene Farben im Kopfbereich bleiben erhalten.")) {
                     Picker("Farbstil", selection: $surfaceStyle) {
                         ForEach(AppSurfaceStyle.allCases) { Text($0.title).appFont(.body).tag($0) }
@@ -169,14 +159,17 @@ struct AppearanceSettings: View {
                 #endif
             } header: { Text("Erscheinungsbild").appSectionHeader() }
             Section {
-                SettingsInfoRow("Buchungsdichte", help: Text("Kompakt zeigt Details nur für die gewählte Buchung. Standard kürzt den Verwendungszweck. Großzügig zeigt mehr Details pro Zeile.")) {
-                    Picker("Buchungsdichte", selection: $bookingDensity) {
-                        ForEach(BookingDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                DensityPicker()
+                DisclosureGroup("Getrennt einstellen") {
+                    SettingsInfoRow("Buchungsdichte", help: Text("Kompakt zeigt Details nur für die gewählte Buchung. Standard kürzt den Verwendungszweck. Großzügig zeigt mehr Details pro Zeile.")) {
+                        Picker("Buchungsdichte", selection: $bookingDensity) {
+                            ForEach(BookingDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                        }
                     }
-                }
-                SettingsInfoRow("Seitenleiste", help: Text("Kompakt zeigt Konten meist einzeilig. Großzügig ergänzt Bank und bei mehreren Kontoinhabern deren Initialen. Der Saldo bleibt in beiden Ansichten sichtbar.")) {
-                    Picker("Seitenleiste", selection: $sidebarDensity) {
-                        ForEach(SidebarDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                    SettingsInfoRow("Seitenleiste", help: Text("Kompakt zeigt Konten meist einzeilig. Großzügig ergänzt Bank und bei mehreren Kontoinhabern deren Initialen. Der Saldo bleibt in beiden Ansichten sichtbar.")) {
+                        Picker("Seitenleiste", selection: $sidebarDensity) {
+                            ForEach(SidebarDensity.allCases) { Text($0.title).appFont(.body).tag($0) }
+                        }
                     }
                 }
                 SettingsInfoRow("Negative Beträge", help: Text("Negative Beträge können neutral, rot oder kontrastreich dargestellt werden. Das Minuszeichen bleibt sichtbar.")) {
@@ -186,9 +179,9 @@ struct AppearanceSettings: View {
                 }
             } header: { Text("Buchungen").appSectionHeader() }
             Section {
-                SettingsInfoRow("Auswertungen in der Übersicht anzeigen", help: Text("Zeigt Kennzahlen und die Cashflow-Karte über den Buchungen. Diagramm und Budgets haben eigene Schalter.")) {
-                    Toggle("Auswertungen in der Übersicht anzeigen", isOn: $showStatistics)
-                }
+                HeaderModePicker()
+                Text("Voll zeigt Kennzahlen, Diagramm und Cashflow über der Buchungsliste, Kompakt nur eine Zeile mit den Kennzahlen, Aus nichts davon. Das Diagramm lässt sich im Menü Ansicht zusätzlich einzeln ein- und ausblenden; Budgets haben einen eigenen Schalter.")
+                    .appFont(.caption).foregroundStyle(.secondary)
                 Toggle("Budgets anzeigen", isOn: $showBudgets)
                 SettingsInfoRow("Saldo in der Buchungsliste anzeigen", help: Text("Zeigt den Saldo nach jeder Buchung und zum Tagesende. Bei mehreren Konten werden Euro-Konten ohne Depots und Darlehen summiert. Die Reihenfolge am selben Tag kann vom Kontoauszug abweichen.")) {
                     Toggle("Saldo in der Buchungsliste anzeigen", isOn: $showRunningBalance)
@@ -197,6 +190,11 @@ struct AppearanceSettings: View {
             } header: { Text("Übersicht").appSectionHeader() }
             BalanceChartSettingsSection()
             LogoSettingsSection()
+            Section {
+                Toggle("Farbige Symbole in der Seitenleiste", isOn: $coloredSidebarSymbols)
+                Text("Zeigt Konten, Gruppen und Kategorien in der Seitenleiste in ihrer eigenen Farbe statt in Grau.")
+                    .appFont(.caption).foregroundStyle(.secondary)
+            } header: { Text("Seitenleiste").appSectionHeader() }
             Section {
                 Toggle("Privatmodus", isOn: $privacyMode)
                 SettingsInfoRow("Im Privatmodus ausblenden", help: Text("Wähle, ob nur Beträge oder auch Namen, Kontonummern und Verwendungszwecke verdeckt werden.")) {
@@ -209,6 +207,7 @@ struct AppearanceSettings: View {
         .formStyle(.grouped)
     }
 }
+#endif
 
 /// Überweisungen: opt-in clipboard check when the form opens (#663), per device.
 struct TransferSettingsSection: View {
@@ -358,12 +357,15 @@ struct SettingsInfoButton: View {
 /// Tabs of the settings window (macOS) / sheet (iOS).
 enum SettingsTab: Hashable {
     case general, appearance, banks, merchants, documents, security, externalAccess, updates
+    /// Mac only: what concerns the booking list.
+    case bookings
 
     /// `--demo-settings <name>` (screenshots).
     init?(demoName: String) {
         switch demoName {
         case "general": self = .general
         case "banks": self = .banks
+        case "bookings": self = .bookings
         case "credentials": self = .banks   // FinTS registration now lives under "Banken"
         case "merchants": self = .merchants
         case "appearance", "logos": self = .appearance
@@ -624,6 +626,7 @@ struct DocumentFolderSettings: View {
                     .appFont(.caption)
                     .foregroundStyle(Theme.warning)
             } header: { Text("Dokumentenordner").appSectionHeader() }
+            CashReceiptSettings()
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
@@ -652,6 +655,9 @@ struct SecuritySettings: View {
 
     var body: some View {
         Form {
+            #if os(macOS)
+            MacPrivacySections()
+            #endif
             Section {
                 LabeledContent("Verschlüsselung", value: "SQLCipher 4 (AES-256)")
                 LabeledContent("Hauptschlüssel", value: model.isDemo ? String(localized: "Demo-Schlüssel (Wegwerf)") : String(localized: "Schlüsselbund, geschützt durch \(VaultKeyManager.shared.biometryName)"))
@@ -1180,38 +1186,14 @@ struct KeyPasteSheet: View {
     }
 }
 
+#if os(iOS)
 private extension View {
-    /// macOS: each Settings tab has its own size and the window follows it
-    /// (HIG: no large empty panes); iOS: the sheet decides.
-    func settingsPane(height: CGFloat) -> some View {
+    func settingsPane() -> some View {
         // Own row under the pane: a grouped Form scrolls beneath a safe-area inset.
-        let pane = VStack(spacing: 0) {
+        VStack(spacing: 0) {
             self
             AppVersionFooter()
         }
-        #if os(macOS)
-        // wider with larger text (#343); the panes scroll, so the height stays
-        return pane.modifier(SettingsPaneFrame(height: height))
-        #else
-        return pane
-        #endif
-    }
-}
-
-
-#if os(macOS)
-private struct SettingsPaneFrame: ViewModifier {
-    @Environment(\.textScale) private var scale
-    let height: CGFloat
-
-    private var clampedHeight: CGFloat {
-        let visible = NSScreen.main?.visibleFrame.height ?? 900
-        // Leave room for the macOS window title bar and tab toolbar so the footer is never clipped.
-        return max(360, min(height, visible - 110))
-    }
-
-    func body(content: Content) -> some View {
-        content.frame(width: 680 * scale, height: clampedHeight)
     }
 }
 #endif

@@ -153,3 +153,35 @@ final class DocumentsScopeTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
     }
 }
+
+/// „Kontoauszüge & Bankpost“ and „Belege“ are two sidebar entries of one view.
+@MainActor
+final class DocumentsSidebarEntriesTests: XCTestCase {
+    func testEntryDecidesWhatTheViewLists() {
+        let model = AppModel(options: LaunchOptions(arguments: ["--demo-seed"], environment: [:]))
+        model.sidebarSelection = .receipts
+        XCTAssertEqual(model.documentsScope, .receipts)
+        XCTAssertEqual(model.mainColumn, .documents)
+        XCTAssertFalse(model.canMarkAllChecked)
+        XCTAssertEqual(model.title, DocumentsScope.receipts.title)
+        model.sidebarSelection = .documents
+        XCTAssertEqual(model.documentsScope, .postbox)
+        XCTAssertEqual(model.mainColumn, .documents)
+        XCTAssertEqual(model.title, DocumentsScope.postbox.title)
+    }
+
+    func testBankDocumentsAreGroupedByAccountWithoutLosingAny() throws {
+        let model = AppModel(options: LaunchOptions(arguments: ["--demo-seed"], environment: [:]))
+        var docs = model.allDocuments(scope: .postbox)
+        docs[0].accountId = nil
+        let order = Array(Set(docs.compactMap(\.accountId))).sorted(by: >)
+        let known = Array(order.dropLast()) // one account the sidebar order does not know
+        let sections = DocumentAccountSection.group(docs, order: known) { $0.accountName }
+        XCTAssertEqual(sections.map(\.accountID), order.map { $0 } + [nil])
+        XCTAssertEqual(sections.flatMap(\.docs).count, docs.count)
+        for s in sections {
+            XCTAssertEqual(s.docs.map(\.id), docs.filter { $0.accountId == s.accountID }.map(\.id))
+            XCTAssertEqual(s.unseen, s.docs.filter { !$0.seen }.count)
+        }
+    }
+}

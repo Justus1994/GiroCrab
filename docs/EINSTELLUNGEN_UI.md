@@ -1,5 +1,7 @@
 # Einstellungen auf Mac, iPhone und iPad
 
+Auf dem Mac hat das Fenster links eine Leiste mit Suche und sechs Bereichen (Allgemein, Aussehen, Buchungen, Banken, Dokumente, Sicherheit); Aufbau in [DARSTELLUNG_UI.md](DARSTELLUNG_UI.md). iPhone und iPad zeigen Reiter:
+
 | Reiter | Einstellungen |
 | --- | --- |
 | Allgemein | Sprache, Buchungsverhalten, Auswertungen und Überweisungen. Auf dem Mac stehen hier auch Dock und Menüleiste, auf iPhone und iPad die Projektmitteilungen. |

@@ -42,8 +42,8 @@ struct ThemeShade: Equatable {
 /// "Daylight" / "Nightfall" design tokens: calm, high-contrast UI that follows
 /// the system appearance (light: slate on white, dark: slate on deep navy).
 enum Theme {
-    static let canvasSpec = ThemeShade(light: "#F8FAFC", dark: "#0F172A")
-    static let cardSpec = ThemeShade(light: "#FFFFFF", dark: "#1E293B")
+    static let canvasSpec = ThemeShade(light: "#F6F6F7", dark: "#18191B")
+    static let cardSpec = ThemeShade(light: "#FFFFFF", dark: "#26272A")
     static let canvas = canvasSpec.color
     static let card = cardSpec.color
     /// Surfaces text sits on (hex per appearance), for the contrast audit.
@@ -53,17 +53,17 @@ enum Theme {
     // Text colours meet 4.5:1 on canvas and card (HIG / WCAG AA); "Kontrast
     // erhöhen" gets stronger variants. `textSpecs` lists every token used as
     // text, `badgePairs` the text-on-badge combinations (ThemeContrastTests).
-    static let borderSpec = ThemeShade(light: "#E2E8F0", dark: "#334155", lightHighContrast: "#94A3B8", darkHighContrast: "#64748B")
-    static let textSpec = ThemeShade(light: "#0F172A", dark: "#F1F5F9", lightHighContrast: "#000000", darkHighContrast: "#FFFFFF")
-    static let secondarySpec = ThemeShade(light: "#4B5A70", dark: "#A3B1C4", lightHighContrast: "#1E293B", darkHighContrast: "#E2E8F0")
-    static let tertiarySpec = ThemeShade(light: "#5A697E", dark: "#8A99AE", lightHighContrast: "#334155", darkHighContrast: "#CBD5E1")
-    static let outflowSpec = ThemeShade(light: "#0F172A", dark: "#F1F5F9", lightHighContrast: "#000000", darkHighContrast: "#FFFFFF")
+    static let borderSpec = ThemeShade(light: "#E3E3E5", dark: "#323436", lightHighContrast: "#8E9094", darkHighContrast: "#6E7175")
+    static let textSpec = ThemeShade(light: "#1D1E20", dark: "#DEDFE0", lightHighContrast: "#000000", darkHighContrast: "#FFFFFF")
+    static let secondarySpec = ThemeShade(light: "#5F6165", dark: "#A9ABAE", lightHighContrast: "#2B2C2F", darkHighContrast: "#E6E6E8")
+    static let tertiarySpec = ThemeShade(light: "#66686C", dark: "#9C9EA2", lightHighContrast: "#3A3B3E", darkHighContrast: "#CFD0D2")
+    static let outflowSpec = ThemeShade(light: "#1D1E20", dark: "#DEDFE0", lightHighContrast: "#000000", darkHighContrast: "#FFFFFF")
     /// Emerald; light #047655 (was #059669, only 3.8:1 on white; #047857 missed the tinted day band).
-    static let inflowSpec = ThemeShade(light: "#047655", dark: "#34D399", lightHighContrast: "#065F46", darkHighContrast: "#6EE7B7")
-    static let inflowBadgeSpec = ThemeShade(light: "#ECFDF5", dark: "#064E3B", lightHighContrast: "#D1FAE5", darkHighContrast: "#022C22")
+    static let inflowSpec = ThemeShade(light: "#1C7145", dark: "#7CCB9C", lightHighContrast: "#14532F", darkHighContrast: "#A9E3C0")
+    static let inflowBadgeSpec = ThemeShade(light: "#EAF5EF", dark: "#1E3A2B", lightHighContrast: "#D5EEDF", darkHighContrast: "#12291D")
     static let chargeSpec = ThemeShade(light: "#B91C1C", dark: "#F87171", lightHighContrast: "#991B1B", darkHighContrast: "#FCA5A5")
     static let outflowBadgeSpec = ThemeShade(light: "#FEF2F2", dark: "#5B1B1B", lightHighContrast: "#FEE2E2", darkHighContrast: "#450A0A")
-    static let loanSpec = ThemeShade(light: "#5A697E", dark: "#94A3B8", lightHighContrast: "#334155", darkHighContrast: "#CBD5E1")
+    static let loanSpec = ThemeShade(light: "#66686C", dark: "#A9ABAE", lightHighContrast: "#3A3B3E", darkHighContrast: "#CFD0D2")
     static let warningSpec = ThemeShade(light: "#A84D08", dark: "#F59E0B", lightHighContrast: "#92400E", darkHighContrast: "#FBBF24")
     static let investSpec = ThemeShade(light: "#1D7457", dark: "#5EC79F", lightHighContrast: "#176B4F", darkHighContrast: "#86EFAC")
     static let negativeSpec = ThemeShade(light: "#B91C1C", dark: "#F87171", lightHighContrast: "#991B1B", darkHighContrast: "#FCA5A5")
@@ -104,34 +104,27 @@ enum Theme {
         ("inflow/inflowBadge", inflowSpec, inflowBadgeSpec),
         ("charge/outflowBadge", chargeSpec, outflowBadgeSpec),
     ]
-    /// The app accent colour (HIG › Color › App accent colors): GiroCrab blue,
-    /// defined as `AccentColor` in the asset catalog, so buttons, toggles and
-    /// focus rings use it too. With the system default "Multicolour" everyone
-    /// sees the brand blue; if someone picks another accent in System Settings ›
-    /// Appearance, macOS applies that one app-wide instead.
-    static let accent = Color.accentColor
+    /// The accent chosen in Einstellungen › Aussehen (`DesignAccent`), resolved when drawn.
+    static let accent = DesignAccent.color(\.line)
+    /// Fill of buttons and switches that are on, and the text on it.
+    static let accentFill = DesignAccent.color(\.fill)
+    static let onAccent = DesignAccent.color(\.onFill)
+    /// "Something is set here" / "needs a category": orange, purple next to an orange or yellow accent.
+    static let signal = DesignAccent.color(\.signal)
+    static let onSignal = DesignAccent.color(\.onSignal)
+    /// "New" dot: always blue, whatever the accent.
+    static let newDot = Color(light: "#2F7BE8", dark: "#5C9DF5")
     /// Fill under a value line (balance history, depot value): the accent fading out downwards.
-    static let chartAreaFill = LinearGradient(colors: [accent.opacity(0.14), accent.opacity(0.01)], startPoint: .top, endPoint: .bottom)
-    /// Soft selection/highlight fill in the current accent colour – brand blue by
-    /// default, and it follows a user-chosen system accent.
-    static let selection: Color = {
-        #if os(macOS)
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let dark = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
-                .map { $0 == .darkAqua || $0 == .accessibilityHighContrastDarkAqua } ?? false
-            return NSColor.controlAccentColor.withAlphaComponent(dark ? 0.28 : 0.13)
-        })
-        #else
-        Color.accentColor.opacity(0.15)
-        #endif
-    }()
+    static let chartAreaFill = LinearGradient(colors: [accent.opacity(0.18), accent.opacity(0.18)], startPoint: .top, endPoint: .bottom)
+    /// Soft fill of the selected row, opaque so text contrast does not depend on what is below.
+    static let selection = DesignAccent.color(\.selection)
     static let loan = loanSpec.color
     static let warning = warningSpec.color
     static let invest = investSpec.color
     static let negative = negativeSpec.color
-    static let personFill = Color(light: "#E2E8F0", dark: "#334155")
-    static let personText = Color(light: "#475569", dark: "#CBD5E1")
-    static let neutralTile = Color(light: "#F1F3F5", dark: "#273449")
+    static let personFill = Color(light: "#E6E6E8", dark: "#37393C")
+    static let personText = Color(light: "#4A4C50", dark: "#CFD0D2")
+    static let neutralTile = Color(light: "#E6E6E8", dark: "#37393C")
     /// Main column surfaces of the colour style in the environment (`AppSurfaceStyle`):
     /// alternating booking rows, the day header band, sidebar and inspector.
     static let row = SurfaceToken(\.row)
@@ -140,50 +133,25 @@ enum Theme {
     static let sidebar = SurfaceToken(\.sidebar)
     static let inspectorBackground = SurfaceToken(\.inspectorBackground)
     /// Plate of the chart readouts on a dark header band.
-    static let bandBarHover = Color(light: "#374151", dark: "#4B5563")
+    static let bandBarHover = Color(light: "#3A3B3E", dark: "#505256")
 
     static func surfaces(_ style: AppSurfaceStyle) -> SurfacePalette {
-        let palette: SurfacePalette
-        switch style {
-        // Golden Gate workbench (#1866): one calm light mode for both styles, graphite or slate in dark mode
-        case .neutral:
-            palette = SurfacePalette(row: ThemeShade(light: "#FFFFFF", dark: "#1E2024"),
-                           rowAlternate: ThemeShade(light: "#FAFBFC", dark: "#22252A"),
-                           dayBand: ThemeShade(light: "#F1F4F8", dark: "#282C33"),
-                           sidebar: ThemeShade(light: "#F2F3F6", dark: "#18191C"),
-                           inspectorBackground: ThemeShade(light: "#FBFCFD", dark: "#202226"),
-                           headerBand: ThemeShade(light: "#F6F8FA", dark: "#202227"),
-                           rowSelection: ThemeShade(light: "#0058D0", dark: "#0A58CA"))
-        case .tinted:
-            palette = SurfacePalette(row: ThemeShade(light: "#FFFFFF", dark: "#18202D"),
-                           rowAlternate: ThemeShade(light: "#FAFBFC", dark: "#1C2534"),
-                           dayBand: ThemeShade(light: "#F1F4F8", dark: "#222D3E"),
-                           sidebar: ThemeShade(light: "#F2F3F6", dark: "#131923"),
-                           inspectorBackground: ThemeShade(light: "#FBFCFD", dark: "#192230"),
-                           headerBand: ThemeShade(light: "#F6F8FA", dark: "#1D2636"),
-                           rowSelection: ThemeShade(light: "#0058D0", dark: "#1D4ED8"))
-        }
-        #if os(macOS)
-        // The three main columns share one base surface (#932). Zebra rows,
-        // day bands and an explicitly chosen header colour still provide structure.
-        return SurfacePalette(row: palette.row, rowAlternate: palette.rowAlternate,
-                              dayBand: palette.dayBand, sidebar: palette.row,
-                              inspectorBackground: palette.row, headerBand: palette.row,
-                              rowSelection: palette.rowSelection)
-        #else
-        return palette
-        #endif
+        // Graphit: neutral greys, colour only as accent and signal (docs/DARSTELLUNG_UI.md)
+        SurfacePalette(row: ThemeShade(light: "#FFFFFF", dark: "#1F2022"),
+                       rowAlternate: ThemeShade(light: "#FFFFFF", dark: "#1F2022"),
+                       dayBand: ThemeShade(light: "#F6F6F7", dark: "#26272A"),
+                       sidebar: ThemeShade(light: "#F3F3F4", dark: "#18191B"),
+                       inspectorBackground: ThemeShade(light: "#FAFAFA", dark: "#1F2022"),
+                       headerBand: ThemeShade(light: "#FFFFFF", dark: "#1F2022"))
     }
     /// Wide diagonal stripes behind a booking that is not booked yet.
-    static let pendingStripe = Color(light: "#E4E7EB", dark: "#2E3B52")
+    static let pendingStripe = Color(light: "#EDEDEF", dark: "#2A2B2E")
 }
 
 /// Opaque surfaces of one `AppSurfaceStyle`. The header band is light in light mode and dark
 /// in dark mode, so its text follows the window's scheme (`HeaderBand.isDark`).
 struct SurfacePalette {
     let row, rowAlternate, dayBand, sidebar, inspectorBackground, headerBand: ThemeShade
-    /// Solid fill of a selected booking row; its text turns white (`BookingRow`).
-    let rowSelection: ThemeShade
 
     /// Surfaces text is drawn on, for the contrast audit.
     var textSurfaces: [(name: String, shade: ThemeShade)] {

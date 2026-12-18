@@ -28,15 +28,6 @@ struct ToolbarCustomizeSheet: View {
                 .padding(.horizontal, Self.edge)
                 .padding(.top, 16)
                 .padding(.bottom, 6)
-            // fixed in the middle of the bar: not a row of the list
-            Toggle("Ansichtsfilter in der Mitte anzeigen", isOn: $store.layout.showsScope)
-                .appFont(.body)
-                .padding(.horizontal, Self.edge)
-                .padding(.vertical, 6)
-            Toggle("Buchungsart-Filter in der Mitte anzeigen", isOn: $store.layout.showsDirection)
-                .appFont(.body)
-                .padding(.horizontal, Self.edge)
-                .padding(.bottom, 6)
             List {
                 ForEach(rows, id: \.self) { row in
                     Group {
@@ -149,7 +140,7 @@ private struct ToolbarItemLabel: View {
     var body: some View {
         switch item {
         case .transfer: ToolbarRowLabel(title: "Überweisen", systemImage: "paperplane")
-        case .newBooking: ToolbarRowLabel(title: "Neue Buchung", systemImage: "plus")
+        case .newBooking: ToolbarRowLabel(title: "Neue Buchung", systemImage: "pencil")
         case .sync: ToolbarRowLabel(title: "Abrufen", systemImage: "arrow.triangle.2.circlepath")
         case .inspector: ToolbarRowLabel(title: "Informationen", systemImage: "sidebar.trailing")
         case .privacy: ToolbarRowLabel(title: "Privatmodus", systemImage: "eye")
@@ -189,8 +180,6 @@ struct MainToolbarCommands: Commands {
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
             Button("Symbolleiste anpassen …") { store.isCustomizing = true }
-                .disabled(!model.isUnlocked)
-            Button("Kopfleiste anpassen …") { openWindow(id: BookingHeaderCustomizeWindow.id) }
                 .disabled(!model.isUnlocked)
         }
     }

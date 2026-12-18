@@ -22,9 +22,9 @@ final class ToolbarLayoutTests: XCTestCase {
         defaults.set(["TB Item Identifiers": items, "TB Display Mode": 2], forKey: ToolbarLayout.legacyDefaultsKey)
     }
 
-    func testDefaultIsTheFormerDefaultToolbar() {
+    func testDefaultToolbar() {
         XCTAssertEqual(ToolbarLayout.load(from: defaults), ToolbarLayout(
-            showsScope: true, leading: [.transfer, .newBooking, .sync, .inspector, .privacy], trailing: []))
+            showsScope: true, leading: [], trailing: [.newBooking, .transfer, .sync, .privacy]))
     }
 
     func testConvertsTheLayoutOf1832() {
@@ -249,7 +249,7 @@ final class ToolbarLayoutTests: XCTestCase {
     func testStoreKeepsEditsResetAndScope() {
         let store = ToolbarLayoutStore(defaults: defaults)
         store.layout = .from(rows: store.layout.listRows(oneGroup: false), shown: [.lock, .sync], showsScope: false)
-        XCTAssertEqual(ToolbarLayoutStore(defaults: defaults).layout, ToolbarLayout(showsScope: false, leading: [.sync], trailing: [.lock]))
+        XCTAssertEqual(ToolbarLayoutStore(defaults: defaults).layout, ToolbarLayout(showsScope: false, leading: [], trailing: [.sync, .lock]))
         store.layout = .standard
         XCTAssertEqual(ToolbarLayoutStore(defaults: defaults).layout, .standard)
     }

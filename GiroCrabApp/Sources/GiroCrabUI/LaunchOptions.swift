@@ -3,10 +3,11 @@ import Foundation
 /// Command line / environment switches.
 ///
 ///  --demo-seed            fill a throw-away vault with demo data
+///  --demo-small           with it: six accounts only, for calm pictures
 ///  GIROCRAB_DEMO_SEED=1   same, via environment (works for Xcode schemes / iOS)
 ///  --demo-sync            (with demo data) start "Sync All" right away, to
 ///                         see the push-TAN / code / redirect 2FA sheets
-///  --view alltag|sparplaene|belege|vermoegen|vermoegen-wertpapiere|vermoegen-ausschuettungen|vermoegen-sachwerte|geplant|neu  start in "Alltag & Konsum" / "Sparpläne & Perks" / "Belege & Postbox" / "Vermögen" / "Neue Umsätze"
+///  --view alltag|sparplaene|auswertung|belege|kontoauszuege|vermoegen|vermoegen-wertpapiere|vermoegen-ausschuettungen|vermoegen-sachwerte|geplant|neu  start in "Alltag & Konsum" / "Sparpläne & Perks" / "Belege" / "Kontoauszüge & Bankpost" / "Vermögen" / "Neue Umsätze"
 ///  --fresh-vault          (developer) empty personal vault in a temp folder,
 ///                         fixed key, no Keychain – to try onboarding/setup
 ///  --keep-fresh-vault     (developer) like --fresh-vault, but reopen the temp vault
@@ -19,11 +20,11 @@ import Foundation
 ///  --pick <text|pending|split>  (demo) select the first booking whose merchant or counterparty contains <text>,
 ///                         or the first pending / split booking
 ///  --demo-inspector-edit (demo) open the right-hand inspector in its edit mode (#448)
-///  --demo-sheet account-selection|transfer|moneymoney|moneymoney-db|moneymoney-db:categories|moneymoney-db:done|recurring|print|export|rules|palette|sidebar|
+///  --demo-sheet account-selection|transfer|moneymoney|moneymoney-db|moneymoney-db:categories|moneymoney-db:done|recurring|new-booking|print|export|rules|palette|sidebar|
 ///               categorizer|payee-match|payee-close|payee-nomatch|error|rule-edit|icon-color|category|icon-color-category|
 ///               asset|asset-edit|asset-values|asset-quantities|mandate|collection|collection-files|mandate-select|
 ///               tags|tags-accounts|tag-filter|rule-tags|position-history|split|sync-run|sync-run-done|
-///               delete-bookings
+///               finance-report|tax-report|delete-bookings
 ///                         (demo) open that sheet pre-filled with fictional data,
 ///                         for README / PR screenshots
 ///  --demo-settings general|appearance|banks|merchants|groups|documents|security|external|updates
@@ -37,6 +38,9 @@ import Foundation
 ///                         income or expenses (PR screenshots, #53)
 ///  --dark                 (macOS) force the Dark Aqua appearance (README screenshots)
 ///  --light                (macOS, `swift run`) force the light Aqua appearance
+///  --design <DesignAccent raw value> (e.g. forest, sun)
+///                         an accent colour for this launch, also with --screenshot
+///                         (which otherwise always follows the system)
 ///  --surface-style neutral|tinted
 ///                         colour style for this launch (`AppSurfaceStyle`), also with --screenshot
 ///  --text-size standard|large|larger
@@ -65,10 +69,14 @@ import Foundation
 ///                         Implies --demo-seed so the picture is reproducible.
 public struct LaunchOptions: Sendable {
     public var demoSeed: Bool
+    /// `--demo-small`: the demo with six accounts only, for calm pictures.
+    public var demoSmall = false
     public var screenshotPath: String?
     public var dark: Bool
     /// raw value of `AppTextSize`, see `--text-size`
     public var textSize: String?
+    /// raw value of `DesignAccent`, see `--design`
+    public var design: String?
     /// raw value of `AppSurfaceStyle`, see `--surface-style`
     public var surfaceStyle: String?
     public var demoSync: Bool
@@ -210,8 +218,14 @@ public struct LaunchOptions: Sendable {
             initialView = "alle"
         }
         self.demoSeed = demo
+        self.demoSmall = arguments.contains("--demo-small")
         self.screenshotPath = shot
         self.dark = arguments.contains("--dark")
+        if let i = arguments.firstIndex(of: "--design"), i + 1 < arguments.count {
+            design = arguments[i + 1]
+        } else {
+            design = nil
+        }
         if let i = arguments.firstIndex(of: "--text-size"), i + 1 < arguments.count {
             textSize = arguments[i + 1].lowercased()
         } else {

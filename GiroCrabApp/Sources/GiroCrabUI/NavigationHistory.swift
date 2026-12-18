@@ -1,4 +1,5 @@
 import Foundation
+import GiroCrabCore
 
 /// One visited view of the main window: the sidebar entry and, where the view has tabs, the tab.
 /// Filters and scroll position are not part of it.
@@ -10,6 +11,9 @@ struct ViewLocation: Equatable {
     var wealthScope: WealthScope?
     /// „Vermögen › Wertpapiere“ shows the distributions.
     var wealthDistributions = false
+    /// The page of the booking column (top tabs), and the list's scope (Buchungen / Sparpläne).
+    var page: MainPage = .list
+    var scope: BookingScope = .all
 }
 
 /// Back/forward history of the main window (‹ ›), kept in memory only. Design page: `docs/SYMBOLLEISTE_UI.md`.
@@ -34,6 +38,9 @@ struct NavigationHistory: Equatable {
         current = location
         forwardStack = []
     }
+
+    /// The shown view changed its scope: no step of its own, but „Zurück“ returns to it.
+    mutating func amendCurrent(scope: BookingScope) { current?.scope = scope }
 
     func canMove(back: Bool, where exists: (ViewLocation) -> Bool) -> Bool {
         (back ? backStack : forwardStack).contains { $0 != current && exists($0) }

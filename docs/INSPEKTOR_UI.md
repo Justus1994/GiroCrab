@@ -2,7 +2,11 @@
 
 Der Inspektor zeigt die Details der ausgewählten Buchung. Auf dem Mac und in breiten iOS-Fenstern steht er rechts neben der Buchungsliste. In schmalen iOS-Fenstern öffnet er sich als Sheet mit Buchungstitel und „Fertig“. Bei Bedienungshilfen-Schriftgrößen öffnet sich das Sheet in voller Höhe.
 
-## Aufbau
+## Aufbau auf dem Mac (MacBookingInspector)
+
+Der Infobereich zeigt oben Händler, Betrag, Datum und Konto und zwei Zeilen Verwendungszweck. Darunter steht jede Angabe in einer Zeile: Kategorie, Tags, Wiederkehrend, Erstattung, Belege, Händler, Bankdaten. Ein Klick klappt die Zeile nach unten auf. Kategorien lassen sich dort suchen. „Ohne Kategorie“ ist farbig, weil dort etwas zu tun ist. Die Notiz hat unten einen festen Platz. Alles Weitere steht unter „•••“ am Kopf.
+
+## Aufbau auf iPhone und iPad
 
 Im macOS-Standardlayout folgen auf den Buchungskopf die kompakte Händler-Historie, Tags und das Kategorieraster. Lange Buchungstexte lassen sich im Buchungskopf scrollen. Der Kategorievorschlag steht direkt unter der Auswahl. Kennzahlen zum einzelnen Konto und Wertpapierangaben stehen bei Bedarf unter dem Kategorieabschnitt. In einer selbst angepassten Reihenfolge enthält die Händler-Historie alle Details.
 

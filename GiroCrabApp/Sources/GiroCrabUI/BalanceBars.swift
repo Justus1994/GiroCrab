@@ -16,9 +16,9 @@ enum BalanceChartStyle: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .line: String(localized: "Linie")
-        case .bars: String(localized: "Balken")
-        case .pie: String(localized: "Kreis")
+        case .line: String(localized: "Verlauf")
+        case .bars: String(localized: "Monate")
+        case .pie: String(localized: "Anteile")
         }
     }
 

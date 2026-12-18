@@ -89,10 +89,21 @@ extension AppModel {
     #if os(macOS)
     func selectFromSidebar(_ selection: SidebarItem?) {
         let previous = sidebarSelection
-        interactiveSidebarSelection = selection
+        asOneStep {
+            if mainPage == .home || mainPage == .emergency { mainPage = .list }
+            interactiveSidebarSelection = selection
+        }
         if autoReviewDelay == .onAccountSwitch, previous != selection,
            case .account(let id)? = previous, case .account? = selection {
             markAllChecked(accountIDs: [id], quietWhenEmpty: true)
+        }
+    }
+    #else
+    /// iPhone/iPad: the same entry point as on the Mac (start page links, tiles).
+    func selectFromSidebar(_ selection: SidebarItem?) {
+        asOneStep {
+            if mainPage == .home || mainPage == .emergency { mainPage = .list }
+            interactiveSidebarSelection = selection
         }
     }
     #endif
@@ -429,13 +440,9 @@ extension AppModel {
                     let history = chart.aggregate
                         ? try vault.balanceHistoryAggregate(accountIds: chart.ids, days: chart.days)
                         : try vault.balanceHistory(accountIds: chart.ids, days: chart.days)
-                    let categoryHistory = try categoryChart.map {
-                        try vault.categoryHistoryByUnit(categoryId: $0.id, accountIds: $0.accounts, dateFrom: $0.from, dateTo: $0.to, keyLength: $0.keyLength)
-                    } ?? []
+                    let categoryHistory = try categoryChart.map { try $0.history(vault) } ?? []
                     let orders = try orderIDs.map { try vault.orderSelectionSummary(accountIds: $0, dateFrom: from, dateTo: to) } ?? []
-                    let otherCurrencies = try categoryChart.map {
-                        try vault.categoryOtherCurrencies(categoryId: $0.id, accountIds: $0.accounts, dateFrom: $0.from, dateTo: $0.to)
-                    } ?? []
+                    let otherCurrencies = try categoryChart.map { try $0.otherCurrencies(vault) } ?? []
                     let read = Self.readHeld(held, in: vault)
                     return (orders: orders, page: page, held: read, flow: flow, recurring: recurring, categories: categories, uncategorized: uncategorized, pill: pill, history: history, categoryHistory: categoryHistory, otherCurrencies: otherCurrencies)
                 }
@@ -815,8 +822,29 @@ extension AppModel {
         AppDefaults.store.string(forKey: lastPeriodKey).flatMap { Period(lastChoiceKey: $0) }
     }
 
+    /// The period of every view but a category with its own one (#425): the account views' period.
+    var generalPeriod: Period { showsCategoryView ? parkedAccountFilters.period : period }
+
+    /// Outside the single categories the chosen period becomes the general one and is kept for the next launch.
     func rememberPeriod() {
-        AppDefaults.store.set(period.lastChoiceKey(), forKey: Self.lastPeriodKey)
+        if sidebarSelection == .uncategorized, !shownCategoryPinned {
+            parkedAccountFilters.period = period
+            if period == .custom { parkedAccountFilters.customFrom = customPeriodFrom; parkedAccountFilters.customTo = customPeriodTo }
+        }
+        AppDefaults.store.set(generalPeriod.lastChoiceKey(), forKey: Self.lastPeriodKey)
+        refreshOwnPeriodSums() // the categories without an own period follow the general one
+    }
+
+    /// The period a category view opens with (#425): a category its own one, else its main category's, else the general one; `nil` = a pin decides (#1469).
+    func ownCategoryPeriod(for selection: SidebarItem?) -> Period? {
+        guard let key = Self.categoryFilterKey(selection), governingKey(for: key) == nil else { return nil }
+        guard case .category(let id)? = selection else { return generalPeriod }
+        return sidebarPeriods(saved: savedCategoryPeriods)[id] ?? Self.categoryDefaultPeriod
+    }
+
+    /// Saved own periods of the categories, by category id (as text).
+    var savedCategoryPeriods: [String: String] {
+        AppDefaults.store.dictionary(forKey: Self.categoryPeriodsKey) as? [String: String] ?? [:]
     }
 
     private static let categoryPeriodsKey = "period.byCategory"
@@ -832,6 +860,15 @@ extension AppModel {
         var map = AppDefaults.store.dictionary(forKey: Self.categoryPeriodsKey) as? [String: String] ?? [:]
         map[String(id)] = key
         AppDefaults.store.set(map, forKey: Self.categoryPeriodsKey)
+        subcategoryPeriodsRevision &+= 1 // the main category may now have different periods below it
+        refreshOwnPeriodSums() // the sidebar sums follow without a reload of `categories`
+    }
+
+    func removeCategoryPeriods(_ ids: Set<Int64>) {
+        let map = savedCategoryPeriods.filter { key, _ in Int64(key).map { !ids.contains($0) } ?? true }
+        AppDefaults.store.set(map, forKey: Self.categoryPeriodsKey)
+        subcategoryPeriodsRevision &+= 1
+        refreshOwnPeriodSums()
     }
 
     func periodDidChange() {
@@ -841,6 +878,7 @@ extension AppModel {
 
     /// Subtitle of the period-based KPI tiles: the period of the figures they show.
     var periodSubtitle: String {
+        if showsSubcategoryPeriods { return String(localized: "Zeiträume der Unterkategorien") }
         guard shownPeriod.period == .sinceSalary else { return shownPeriod.title }
         guard let c = shownSalaryCycle else { return String(localized: "Monat (kein Gehalt)") }
         return String(localized: "Seit Gehalt am \(DateText.medium(c.lastDate))")

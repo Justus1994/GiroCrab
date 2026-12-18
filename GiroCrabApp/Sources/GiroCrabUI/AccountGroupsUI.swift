@@ -81,77 +81,29 @@ enum GroupDrag {
 
 // MARK: - Sidebar pieces
 
-/// "Konten" title with visible group actions and the view switch.
-/// The switch is a segmented control (a choice of how the list is
-/// organised, not a filter); new group and editing are buttons, not
-/// hidden in a menu.
-struct AccountsSectionHeader: View {
+/// „•••“ behind the heading „Konten“: order, new account, groups and archived accounts in one menu.
+struct AccountsHeadingMenu: View {
     @Environment(AppModel.self) private var model
-    var open: Bool = true
-    var toggle: () -> Void = {}
 
     var body: some View {
         @Bindable var model = model
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: DisclosureChevron.gap) {
-                Button(action: toggle) { DisclosureChevron(open: open) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Theme.secondary)
-                    .accessibilityLabel(open ? "Konten einklappen" : "Konten ausklappen")
-                    .accessibilityValue(open ? "Ausgeklappt" : "Eingeklappt")
-                Text("Konten")
-                    .paneCaption()
-                    .onTapGesture(perform: toggle)
-                Spacer()
-                // grouping as a compact icon menu instead of a wide segmented control
-                Menu {
-                    Picker("Konten anzeigen nach", selection: $model.accountView) {
-                        ForEach(AccountSidebarMode.allCases) { mode in
-                            Label(mode.title, systemImage: mode.symbol).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                } label: {
-                    Image(systemName: model.accountView.symbol).frame(width: 24, height: 18).contentShape(Rectangle())
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Konten anzeigen nach")
-                .accessibilityLabel("Konten anzeigen nach")
-                if model.hasArchivedAccounts {
-                    Button { withAnimation(Motion.animation(.easeInOut(duration: 0.15))) { model.showArchivedAccounts.toggle() } } label: {
-                        Image(systemName: model.showArchivedAccounts ? "archivebox.fill" : "archivebox")
-                            .frame(width: 24, height: 18).contentShape(Rectangle())
-                    }
-                    .help(model.showArchivedAccounts ? "Archivierte Konten ausblenden" : "Archivierte Konten einblenden")
-                    .accessibilityLabel(model.showArchivedAccounts ? "Archivierte Konten ausblenden" : "Archivierte Konten einblenden")
-                }
-                if model.accountView == .byGroup {
-                    // folder symbols: these act on groups, not on accounts
-                    Button { model.groupDialog = .create() } label: {
-                        Image(systemName: "folder.badge.plus").frame(width: 24, height: 18).contentShape(Rectangle())
-                    }
-                    .help("Neue Gruppe …")
-                    .accessibilityLabel("Neue Gruppe")
-                    Button { model.openGroupManager() } label: {
-                        Image(systemName: "folder.badge.gearshape").frame(width: 24, height: 18).contentShape(Rectangle())
-                    }
-                    .help("Gruppen bearbeiten …")
-                    .accessibilityLabel("Gruppen bearbeiten")
+        SidebarHeadingMenu("Konten: Aktionen") {
+            Picker("Konten anzeigen nach", selection: $model.accountView) {
+                ForEach(AccountSidebarMode.allCases) { mode in
+                    Label(mode.title, systemImage: mode.symbol).tag(mode)
                 }
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Theme.secondary)
-            // same height in every view (#596): the buttons only exist under „Gruppen“
-            .frame(minHeight: 18)
-            if open || model.isSidebarAccountSearching {
-                PillSearchField(placeholder: "Suchen…", text: $model.sidebarAccountSearch)
-                    .sensitive() // typed owner names / IBANs (#301)
-                    .accessibilityLabel("Konten suchen")
+            .pickerStyle(.inline)
+            Divider()
+            Button("Neues Konto …", systemImage: "building.columns") { model.showAddBank = true }
+            Button("Neue Gruppe …", systemImage: "folder.badge.plus") { model.groupDialog = .create() }
+            Button("Gruppen bearbeiten …", systemImage: "folder.badge.gearshape") { model.openGroupManager() }
+            if model.hasArchivedAccounts {
+                Divider()
+                Toggle("Archivierte Konten einblenden", systemImage: "archivebox", isOn: $model.showArchivedAccounts)
             }
         }
-        .padding(.top, 12)
+        .disabled(!model.isUnlocked)
     }
 }
 
@@ -161,6 +113,7 @@ struct UserGroupHeader: View {
     /// Selected header: hierarchical styles so macOS can draw them light on the
     /// accent-coloured selection (fixed theme colours stay dark there).
     private var selected: Bool { model.sidebarRowSelection(for: .userGroup(group.uuid)).isSelected }
+    @AppStorage(SidebarSymbols.coloredKey) private var coloredSymbols = false
     let group: UserGroup
     var open: Bool = true
     var toggle: () -> Void = {}
@@ -173,9 +126,10 @@ struct UserGroupHeader: View {
         return !subtree.isEmpty && subtree.allSatisfy { $0.kind == .order }
     }
 
-    private func groupSumColor(_ cents: Int64) -> AnyShapeStyle {
+    private func groupSumColor(_ cents: Int64, currency: String) -> AnyShapeStyle {
         if subtreeIsOrderOnly { return AnyShapeStyle(Theme.secondary) }
-        return AnyShapeStyle(cents < 0 ? Theme.negative : Theme.secondary)
+        let accounts = model.userGroupSubtree(group.uuid).flatMap(\.accounts)
+        return AnyShapeStyle(SidebarSum.isShort(cents, currency: currency, accounts: accounts) ? Theme.negative : Theme.secondary)
     }
 
     private func groupSumCents(_ cents: Int64) -> Int64 {
@@ -193,7 +147,7 @@ struct UserGroupHeader: View {
             Image(systemName: group.sfSymbol)
                 .appFont(.body, weight: .semibold)
                 // the group's colour, like an account's icon (white when selected)
-                .foregroundStyle(selected || group.colorHex.isEmpty
+                .foregroundStyle(selected || !coloredSymbols || group.colorHex.isEmpty
                                  ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.readable(hex: group.colorHex)))
                 .modifier(SidebarIconColumn())
             #if os(macOS)
@@ -208,7 +162,7 @@ struct UserGroupHeader: View {
             groupTotals
             #endif
         }
-        .appFont(.body, weight: .semibold) // as big as the account names
+        .appFont(.body, weight: .medium) // below the block heading, above its accounts
         .foregroundStyle(.secondary)
     }
 
@@ -234,7 +188,7 @@ struct UserGroupHeader: View {
                     .sensitive(.amounts)
                     .appFont(.footnote, weight: .semibold, monospacedDigit: true)
                     .fixedSize()
-                    .foregroundStyle(selected ? AnyShapeStyle(.primary) : groupSumColor(total.cents))
+                    .foregroundStyle(selected ? AnyShapeStyle(.primary) : groupSumColor(total.cents, currency: total.currency))
                     .opacity(group.inTotal ? 1 : 0.6)
             }
         }

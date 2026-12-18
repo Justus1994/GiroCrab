@@ -11,11 +11,10 @@ struct NavigationToolbar: ToolbarContent {
             BackToolbarButton()
             ForwardToolbarButton()
         }
-        #if os(macOS)
-        // its own capsule next to the arrows (Liquid Glass)
-        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: Self.placement) }
-        #endif
+        // Mac: the button below the chart switches the header
+        #if !os(macOS)
         ToolbarItem(placement: Self.placement) { HeaderToolbarToggle() }
+        #endif
     }
 
     private static var placement: ToolbarItemPlacement {
@@ -47,6 +46,7 @@ private struct ForwardToolbarButton: View {
     }
 }
 
+#if !os(macOS)
 /// On: the header in full; off: its one-line form. The same setting as Ansicht › Kopfbereich minimieren.
 private struct HeaderToolbarToggle: View {
     @Environment(AppModel.self) private var model
@@ -63,6 +63,7 @@ private struct HeaderToolbarToggle: View {
         .disabled(!model.hasMinimizableHeader)
     }
 }
+#endif
 
 /// „Zurück“ (⌘[) and „Vor“ (⌘]) of the menu bar (Ansicht).
 struct NavigationMenuItems: View {

@@ -13,8 +13,10 @@ enum SidebarItem: Hashable {
     case account(Int64)
     case category(Int64)
     case uncategorized
-    /// "Belege & Postbox"
+    /// „Kontoauszüge & Bankpost“: documents the bank provides
     case documents
+    /// „Belege“: the user's own receipts (same view, `DocumentsScope.receipts`)
+    case receipts
     /// „Neue Umsätze“ (GitHub #352): unreviewed bookings of all accounts.
     case newBookings
     /// „Geplant“ (GitHub #240): future payments with an order at the bank.
@@ -33,7 +35,7 @@ enum SidebarItem: Hashable {
     var usesTotalsContext: Bool {
         switch self {
         case .allAccounts, .group, .bank, .userGroup: true
-        case .account, .category, .uncategorized, .documents, .newBookings, .planned, .directDebits, .subscriptions, .wealth:
+        case .account, .category, .uncategorized, .documents, .receipts, .newBookings, .planned, .directDebits, .subscriptions, .wealth:
             false
         }
     }
@@ -45,12 +47,12 @@ enum SidebarItem: Hashable {
 enum MainColumn: Equatable {
     case bookings, documents, planned, directDebits, subscriptions, wealth
 
-    /// The right column: Belege & Postbox has its own preview, Vermögen no booking list.
+    /// The right column: the documents have its own preview, Vermögen no booking list.
     var hasInspector: Bool { self != .documents && self != .wealth }
 
     init(_ item: SidebarItem?) {
         switch item {
-        case .documents?: self = .documents
+        case .documents?, .receipts?: self = .documents
         case .planned?: self = .planned
         case .directDebits?: self = .directDebits
         case .subscriptions?: self = .subscriptions
@@ -82,12 +84,8 @@ enum DocumentsScope: String, CaseIterable, Identifiable {
         switch self {
         case .all: return String(localized: "Alle Dokumente")
         case .receipts: return String(localized: "Belege")
-        case .postbox: return String(localized: "Postbox")
+        case .postbox: return String(localized: "Kontoauszüge & Bankpost")
         }
-    }
-
-    var heading: String {
-        self == .all ? String(localized: "Belege & Postbox") : title
     }
 
     var description: String {
@@ -116,7 +114,7 @@ extension DocumentInfo {
         !sourceUrl.isEmpty && !sourceUrl.hasPrefix("demo-doc-")
     }
     var originTitle: String {
-        isBankDocument ? String(localized: "Postbox") : String(localized: "Beleg")
+        isBankDocument ? String(localized: "Bankpost") : String(localized: "Beleg")
     }
 }
 
@@ -324,6 +322,43 @@ struct CategorySumFilter: Equatable {
     }
 }
 
+/// What the chart above a category's bookings loads: one period, or each category in its own
+/// range (#425, „Zeiträume der Unterkategorien“).
+struct CategoryHistoryRequest: Sendable {
+    let id: Int64
+    let accounts: [Int64]
+    let from: String?
+    let to: String?
+    let keyLength: UInt32
+    let ranges: [CategoryRange]
+
+    func history(_ vault: Vault) throws -> [CategoryPeriodSum] {
+        ranges.isEmpty
+            ? try vault.categoryHistoryByUnit(categoryId: id, accountIds: accounts, dateFrom: from, dateTo: to, keyLength: keyLength)
+            : try vault.categoryHistoryByRanges(ranges: ranges, accountIds: accounts, keyLength: keyLength)
+    }
+
+    func otherCurrencies(_ vault: Vault) throws -> [CurrencyAmount] {
+        ranges.isEmpty
+            ? try vault.categoryOtherCurrencies(categoryId: id, accountIds: accounts, dateFrom: from, dateTo: to)
+            : try vault.categoryOtherCurrenciesByRanges(ranges: ranges, accountIds: accounts)
+    }
+}
+
+/// A category's sidebar sum in its own period (#425): EUR total and the other currencies beside it (#1049).
+struct OwnPeriodSum: Equatable, Sendable {
+    let cents: Int64
+    let other: [CurrencyAmount]
+    /// The balance before the period that `cents` includes („Mit Anfangsbestand“ of this very category).
+    var opening: CategoryOpening?
+}
+
+/// What a category's opening balance adds: the balance before the first day of its period.
+struct CategoryOpening: Equatable, Sendable {
+    let cents: Int64
+    let from: String
+}
+
 /// A period with the dates of `.custom` (#1413): what `AppModel.shownPeriod` holds.
 struct PeriodSetting: Equatable {
     let period: Period
@@ -436,7 +471,7 @@ extension BookingScope {
         switch self {
         case .all: return String(localized: "Alle Buchungen")
         case .everyday: return String(localized: "Alltag & Konsum")
-        case .investments: return String(localized: "Sparpläne & Perks")
+        case .investments: return String(localized: "Sparpläne")
         }
     }
     /// Short labels for narrow (compact) screens.

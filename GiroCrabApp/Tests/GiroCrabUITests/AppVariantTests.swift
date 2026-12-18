@@ -9,7 +9,7 @@ final class AppVariantTests: XCTestCase {
             let test = AppVariant.isTest(bundleID: id)
             XCTAssertFalse(test, "\(id ?? "swift run") is no test copy")
             XCTAssertEqual(AppVariant.folderName(isTest: test), "GiroCrab")
-            XCTAssertEqual(AppVariant.keychainService("de.girocrab.vault", isTest: test), "de.girocrab.vault")
+            XCTAssertEqual(AppVariant.keychainService("de.girocrab.vault", suffix: AppVariant.suffix(bundleID: id)), "de.girocrab.vault")
         }
     }
 
@@ -17,8 +17,16 @@ final class AppVariantTests: XCTestCase {
         let test = AppVariant.isTest(bundleID: "app.girocrab.mac.test")
         XCTAssertTrue(test)
         XCTAssertEqual(AppVariant.folderName(isTest: test), "GiroCrab Test")
-        XCTAssertEqual(AppVariant.keychainService("de.girocrab.vault", isTest: test), "de.girocrab.vault.test")
+        XCTAssertEqual(AppVariant.keychainService("de.girocrab.vault", suffix: "test"), "de.girocrab.vault.test")
         XCTAssertFalse(AppVariant.isTest(bundleID: "app.girocrab.mac.testing"), "only the exact suffix counts")
+    }
+
+    func testSecondTestCopySharesNothingWithTheOthers() {
+        let suffix = AppVariant.suffix(bundleID: "app.girocrab.mac.test2")
+        XCTAssertEqual(suffix, "test2")
+        XCTAssertTrue(AppVariant.isTest(bundleID: "app.girocrab.mac.test2"))
+        XCTAssertEqual(AppVariant.folderName(suffix: suffix), "GiroCrab Test 2")
+        XCTAssertEqual(AppVariant.keychainService("de.girocrab.vault", suffix: suffix), "de.girocrab.vault.test2")
     }
 
     func testTheRunningTestsAreNoTestCopy() {

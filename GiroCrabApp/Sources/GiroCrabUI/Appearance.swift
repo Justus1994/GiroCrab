@@ -1,30 +1,28 @@
 import SwiftUI
 
-/// App-wide appearance (GitHub #388): follow the system, or force light/dark.
+/// App-wide appearance (GitHub #388): follow the system or force light/dark. The colours are
+/// graphite surfaces with one accent (`DesignAccent`).
 enum AppAppearance: String, CaseIterable, Identifiable {
-    case system
-    case light
-    case dark
+    case system, light, dark
 
     static let defaultsKey = "appearance"
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .system: String(localized: "System")
+        case .system: String(localized: "Automatisch")
         case .light: String(localized: "Hell")
         case .dark: String(localized: "Dunkel")
         }
     }
 
-    /// For `.preferredColorScheme`; nil follows the system. Screenshot launches
-    /// always follow the system (reproducible marketing shots).
+    /// For `.preferredColorScheme`; nil follows the system, as screenshot launches always do.
     var colorScheme: ColorScheme? {
         guard LaunchOptions.current.screenshotPath == nil else { return nil }
-        switch self {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
+        return switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
         }
     }
 }

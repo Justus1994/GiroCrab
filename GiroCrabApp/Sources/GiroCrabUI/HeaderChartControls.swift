@@ -49,9 +49,6 @@ struct HeaderChartControls<Unit: View>: View {
             if !collapsed && style == .pie { PieValueModeMenu() }
             if !collapsed { unitMenu }
             Spacer(minLength: 0)
-            #if os(macOS)
-            HeaderBandColorButton()
-            #endif
         }
         .appFont(.caption)
         .foregroundStyle(BandText.secondary)
@@ -156,16 +153,11 @@ struct HeaderPieChart: View {
     /// Click on a legend entry (category slices only).
     var onSelect: ((String) -> Void)? = nil
     @Environment(\.textScale) private var textScale
+    @Environment(\.pieTextScale) private var pieTextScale
     /// Legend shows the share or the amount; the hover card shows both (#889).
     @AppStorage(PieValueMode.headerPieKey) private var mode: PieValueMode = .share
     @State private var hovered: String?
     @State private var spot: HoverCardSpot?
-
-    #if os(iOS)
-    private let rows = 2
-    #else
-    private let rows = 3
-    #endif
 
     var body: some View {
         let total = slices.reduce(Int64(0)) { $0 + $1.cents }
@@ -187,7 +179,6 @@ struct HeaderPieChart: View {
                 .aspectRatio(1, contentMode: .fit)
                 .accessibilityHidden(true)
                 legend(total: total)
-                Spacer(minLength: 0)
             }
             .hoverCardHost(spot) { id in
                 if let s = slices.first(where: { $0.id == id }) {
@@ -199,26 +190,56 @@ struct HeaderPieChart: View {
         }
     }
 
+    /// The biggest text that fits beside the pie; a smaller step where the column is too narrow.
     private func legend(total: Int64) -> some View {
-        let columns = stride(from: 0, to: slices.count, by: rows).map { Array(slices[$0..<min($0 + rows, slices.count)]) }
-        return HStack(alignment: .top, spacing: 16) {
-            ForEach(columns.indices, id: \.self) { c in
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(columns[c]) { entry($0, total: total) }
-                }
-                .frame(maxWidth: 200 * textScale, alignment: .leading)
+        GeometryReader { geo in
+            let steps = [pieTextScale, (pieTextScale + 1) / 2, 1]
+            ViewThatFits(in: .horizontal) {
+                ForEach(steps.indices, id: \.self) { columns(total: total, height: geo.size.height, scale: steps[$0]).fixedSize(horizontal: true, vertical: false) }
+                columns(total: total, height: geo.size.height, scale: 1)
             }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
         }
     }
 
+    private func columns(total: Int64, height: CGFloat, scale: CGFloat) -> some View {
+        let rows = PieScale.rows(height: height, rowHeight: 17 * textScale * scale, count: slices.count)
+        let columns = stride(from: 0, to: slices.count, by: rows).map { Array(slices[$0..<min($0 + rows, slices.count)]) }
+        return HStack(alignment: .top, spacing: 18 * scale) {
+            ForEach(columns.indices, id: \.self) { c in
+                VStack(alignment: .leading, spacing: 3 * scale) {
+                    ForEach(columns[c]) { entry($0, total: total, scale: scale) }
+                }
+                .frame(width: (wide ? 270 : 165) * textScale * scale, alignment: .leading)
+            }
+        }
+        .environment(\.textScale, textScale * scale)
+    }
+
+    /// Mac: amount and share both stand in the legend.
+    private var wide: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     @ViewBuilder
-    private func entry(_ s: WealthSlice, total: Int64) -> some View {
-        let row = HStack(spacing: 5) {
-            Circle().fill(s.color).frame(width: 7, height: 7)
+    private func entry(_ s: WealthSlice, total: Int64, scale: CGFloat) -> some View {
+        let row = HStack(spacing: 6 * scale) {
+            Circle().fill(s.color).frame(width: 7 * scale, height: 7 * scale)
             Text(s.label)
                 .sensitive(s.personal ? .personal : .labels)
                 .lineLimit(1)
                 .foregroundStyle(Theme.text)
+            if wide {
+                Spacer(minLength: 8)
+                Text(Money.format(s.cents, currency: currency)).sensitive(.amounts).monospacedDigit().foregroundStyle(Theme.text).fixedSize()
+                Text(Double(s.cents) / Double(total), format: .percent.precision(.fractionLength(0)))
+                    .sensitive(.amounts).monospacedDigit().foregroundStyle(BandText.secondary)
+                    .frame(width: 36 * textScale * scale, alignment: .trailing)
+            } else {
             Group {
                 switch mode {
                 case .share: Text(Double(s.cents) / Double(total), format: .percent.precision(.fractionLength(0)))
@@ -229,6 +250,7 @@ struct HeaderPieChart: View {
             .monospacedDigit()
             .foregroundStyle(BandText.secondary)
             .fixedSize()
+            }
         }
         .appFont(.caption2)
         .opacity(hovered == nil || hovered == s.id ? 1 : 0.5)

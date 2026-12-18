@@ -297,7 +297,6 @@ struct AssetHeaderCard<Subtitle: View, ValueNote: View, Accessory: View, Actions
     /// The band colour picker, as at the end of the booking list's chart row (macOS, on the band only).
     @ViewBuilder private var bandColorButton: some View {
         #if os(macOS)
-        if bandTone != nil { HeaderBandColorButton() }
         #endif
     }
 
@@ -354,6 +353,9 @@ struct AssetValueChart: View {
 
     /// iPhone: the chart grows with Dynamic Type, so the axis labels never touch.
     @ScaledMetric(relativeTo: .caption2) private var scaledHeight: CGFloat = 44
+    /// macOS: height of the value chart, changed with the grip under it.
+    @AppStorage("depotValueChart.height") private var storedHeight = 150.0
+    @State private var liveHeight: Double?
     @Environment(\.textScale) private var textScale
     let content: Content
     var currency = "EUR"
@@ -509,9 +511,13 @@ struct AssetValueChart: View {
                 #if os(iOS)
                 .frame(height: scaledHeight * 4)
                 #else
-                .frame(height: 150 * textScale)
+                .chartTextScale(height: liveHeight ?? storedHeight, standard: 150, base: textScale)
+                .frame(height: liveHeight ?? storedHeight)
                 #endif
                 .sensitive(.amounts)
+            #if !os(iOS)
+            ChartResizeGrip(stored: $storedHeight, live: $liveHeight, range: 84...480, standard: 150)
+            #endif
             if let start = DepotValueHistory.startNote(points, from: from) {
                 Text(start).appFont(.caption2).foregroundStyle(BandText.secondary)
             }

@@ -20,7 +20,7 @@ struct ToolbarLayout: Codable, Equatable {
     var toolbarShown = true
 
     /// The former default toolbar: scope, five buttons, then (flexible space and) the search field.
-    static let standard = ToolbarLayout(showsScope: true, leading: [.transfer, .newBooking, .sync, .inspector, .privacy], trailing: [])
+    static let standard = ToolbarLayout(showsScope: true, leading: [], trailing: [.newBooking, .transfer, .sync, .privacy])
 
     static let defaultsKey = "toolbar.main.layout"
     /// AppKit's saved layout of the former customizable toolbar `girocrab.main`.
@@ -172,6 +172,8 @@ final class ToolbarLayoutStore {
     }
     /// The dialog „Symbolleiste anpassen“ is open (Ansicht menu, `--demo-sheet toolbar`).
     var isCustomizing = false
+    /// The search field shows only while it is used (••• › Suchen …, ⌘F).
+    var isSearching = false
 
     init(defaults: UserDefaults) {
         self.defaults = defaults

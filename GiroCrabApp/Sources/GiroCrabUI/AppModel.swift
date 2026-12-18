@@ -93,6 +93,7 @@ public final class AppModel {
             categoriesRequest = categorySumsRequest
             categoriesAwaitRefresh = false
             refreshOtherCurrencies()
+            refreshOwnPeriodSums()
         }
     }
     /// What `categories` were loaded for: a column without a booking list reloads them only
@@ -109,6 +110,14 @@ public final class AppModel {
     /// "Zusätzlich" in the KPI tiles (#1049): the same tiles for each currency other than EUR.
     var otherCurrencyFlows: [CurrencyFlow] = []
     @ObservationIgnored var otherCurrenciesTask: Task<Void, Never>?
+    /// Sidebar sums of the categories whose own period (or the general one) differs from the period
+    /// `categories` were loaded for (#425): every category shows its own period, whatever the column shows.
+    var categoryOwnPeriodSums: [Int64: OwnPeriodSum] = [:]
+    /// The sidebar's period signs (`CategoryPeriodTag`), kept with the sums.
+    var categoryPeriodTags: [Int64: CategoryPeriodTag] = [:]
+    @ObservationIgnored var ownPeriodSumsTask: Task<Void, Never>?
+    /// Bumped when a category's „Zeiträume der Unterkategorien“ switch changes (#425), so views redraw.
+    var subcategoryPeriodsRevision = 0
     /// Live tags in list order with their booking counts (#228).
     var tags: [GiroCrabCore.Tag] = []
     var categoryTree: [CategoryNode] = []
@@ -219,6 +228,7 @@ public final class AppModel {
             defer { if selectionLoadTask == nil { showSelection() } }
             if oldValue != sidebarSelection {
                 noteNavigation()
+                noteLastAccount()
                 refreshSelectedAccountEligibility()
                 oldValue.flatMap { sidebarRowSelections[$0] }?.isSelected = false
                 sidebarSelection.flatMap { sidebarRowSelections[$0] }?.isSelected = true
@@ -346,9 +356,21 @@ public final class AppModel {
     var scopeCategoryIDs: Set<Int64>?
     @ObservationIgnored var scopeCategoryTask: Task<Void, Never>?
 
+    /// "Künftig immer so einordnen?" after a category change (`CategoryRulePromptBar`); nil = none shown.
+    var categoryRulePrompt: CategoryRulePrompt?
+    /// "Finanzübersicht für die Bank" and "Steuer-Jahresübersicht" sheets (from the Auswertung).
+    /// The page in the booking column next to the list: Auswertung, Finanzübersicht (Bank), Steuer
+    /// (top tabs, docs/AUSWERTUNG_UI.md); `.list` = the bookings.
+    var mainPage: MainPage = .list {
+        didSet { if mainPage != oldValue { noteNavigation() } }
+    }
+    var showsAnalysis: Bool { mainPage == .analysis }
+    /// The start page was chosen once for this launch (`applyLaunchPage`).
+    @ObservationIgnored var launchPageApplied = false
     var scope: BookingScope = .all {
         didSet {
             guard scope != oldValue else { return }
+            navigationHistory.amendCurrent(scope: scope)
             // The previous filter's categories must not stay listed until the new set has loaded.
             if scopeCategoryIDs != nil { scopeCategoryIDs = nil }
             loadScopeCategories()
@@ -371,6 +393,8 @@ public final class AppModel {
     var customPeriodTo: String = AppDefaults.store.string(forKey: "period.customTo") ?? AppModel.defaultCustomPeriod.to
     /// Shows the start/end date dialog of the period filter.
     var showCustomPeriod = false
+    /// The category whose period is being chosen in the sidebar (`CategoryPeriodPicker`).
+    var periodPickerCategory: Int64?
     /// Shows the tag filter popover of the stream header (#228).
     var showTagFilter = false
 
@@ -408,8 +432,7 @@ public final class AppModel {
         get { period }
         set {
             loadsSelectionInBackground = true; period = newValue; loadsSelectionInBackground = false
-            // The user's choice becomes the default of the selected category (#425).
-            if case .category(let id)? = sidebarSelection { setCategoryPeriod(newValue, for: id) }
+            // A category opens with the period of its sign in the sidebar; here it is changed for the list alone.
             rememberPeriod() // restored on the next launch (#840)
         }
     }
@@ -740,7 +763,8 @@ public final class AppModel {
     var newCategoryRequest: NewCategoryRequest?
     /// "Belege & Postbox" filtered to one account (#172); nil = all accounts,
     /// `documentsWithoutAccount` = documents without an account (e.g. Postbox, #838).
-    var documentsScope: DocumentsScope = .all
+    /// What the document view lists: „Belege“ or what the bank sent, by the sidebar entry.
+    var documentsScope: DocumentsScope { sidebarSelection == .receipts ? .receipts : .postbox }
     var documentsAccountFilter: Int64?
     /// "Belege & Postbox" filtered to one bank connection (#1042); nil = all, `documentsWithoutAccount` =
     /// documents without an account (they have no bank connection). Set it with `selectDocumentsConnection`.
@@ -1277,6 +1301,7 @@ public final class AppModel {
         }
         if options.demoSeed {
             openDemoVault()
+            if options.demoSmall { reduceDemoAccounts() }
             if options.demoSheetName == "account-selection" || options.demoSettings == "banks:select" {
                 // a second login reaching accounts the first one delivers (#346)
                 _ = try? vault?.seedDemoAccountSelection()
@@ -1285,7 +1310,15 @@ public final class AppModel {
             switch options.initialView {
             case "alltag": scope = .everyday
             case "sparplaene", "sparpläne", "investments": scope = .investments
-            case "belege", "documents": sidebarSelection = .documents
+            case "home", "uebersicht", "übersicht": mainPage = .home
+            case "notfallmappe", "emergency": mainPage = .emergency
+            case "kategorie", "category":
+                if let c = categories.first(where: { $0.depth == 0 && $0.totalCents < 0 }) { sidebarSelection = .category(c.id) }
+            case "auswertung", "analysis": mainPage = .analysis
+            case "bank": mainPage = .analysis; AppDefaults.store.set(true, forKey: AnalysisView.bankKey)
+            case "steuer", "tax": mainPage = .tax
+            case "belege", "receipts": sidebarSelection = .receipts
+            case "kontoauszuege", "kontoauszüge", "documents": sidebarSelection = .documents
             case "geplant", "planned": sidebarSelection = .planned
             case "neu", "new": sidebarSelection = .newBookings
             case "lastschriften", "debits": sidebarSelection = .directDebits
@@ -1440,6 +1473,8 @@ public final class AppModel {
             // Export dialog on the current view's demo bookings.
             period = Period.previousMonth()
             openBookingExport()
+        case "finance-report": mainPage = .analysis; AppDefaults.store.set(true, forKey: AnalysisView.bankKey)
+        case "tax-report": mainPage = .tax
         case "print":
             // Print dialog (GitHub #53) on last month's demo bookings.
             period = Period.previousMonth()
@@ -1472,6 +1507,7 @@ public final class AppModel {
                 detectedCategories: ["Haushalt > Lebensmittel", "Gehalt", "Steuern", "Wohnen > Miete", "Mobilität > Tanken", "Freizeit > Restaurants", "Versicherungen", "Reisen"],
                 sampleBookings: [], suggestedAccountName: "Import-Archiv", suggestedAccountId: nil)
             showMoneyMoneyImport = true
+        case "new-booking": openManualBooking()
         case "recurring":
             showRecurringSheet = true
         case "find":
@@ -1542,6 +1578,73 @@ public final class AppModel {
     /// Fixed catalog entry "Demo-Bank (Test & Vorschau)" in the bank search.
     func addDemoBank() {
         addFinTsConnection(name: "Demo-Bank", blz: "99999999", url: "https://demo.invalid/fints", login: "demo")
+    }
+
+    /// `--demo-small`: everyday accounts, two savings accounts, one depot and the partner's account.
+    private func reduceDemoAccounts() {
+        guard demoActive, let vault else { return }
+        let kept = ["Musterbank Girokonto": "Girokonto", "Bargeld": "Bargeld", "Gemeinschaftskonto": "Girokonto Erika",
+                    "Tagesgeld Plus": "Tagesgeld", "Tagesgeld Familie": "Urlaubskonto", "Welt-Depot ETF": "Depot"]
+        for a in allAccounts {
+            if let name = kept[a.name] {
+                if name != a.name { try? vault.renameAccount(accountId: a.id, name: name) }
+            } else {
+                try? vault.setAccountArchived(accountId: a.id, archived: true)
+                try? vault.deleteAccount(accountId: a.id)
+            }
+        }
+        reloadAll()
+        // one group per person, cash for both
+        let groups = [("Anton", "person", ["Girokonto", "Tagesgeld", "Depot"]),
+                      ("Erika", "person", ["Girokonto Erika", "Urlaubskonto"]), ("Bargeld", "person.2", ["Bargeld"])]
+        for (name, symbol, accounts) in groups {
+            guard let group = try? vault.createUserGroup(name: name, sfSymbol: symbol) else { continue }
+            for account in accounts.compactMap({ name in allAccounts.first { $0.name == name } }) {
+                try? vault.moveAccountToGroup(accountId: account.id, groupUuid: group, index: nil)
+            }
+        }
+        reloadAll()
+        for g in namedUserGroups where g.accounts.isEmpty { try? vault.deleteUserGroup(uuid: g.uuid) }
+        numberDemoCategories(vault)
+        reloadAll()
+    }
+
+    /// `--demo-small`: „1.0 Buchungen“ = „1.1 Einnahmen“ + „1.2 Ausgaben“, this year with the opening balance,
+    /// so the sum at the top is the balance of the accounts.
+    private func numberDemoCategories(_ vault: Vault) {
+        guard let demoCategories = try? vault.listCategories(dateFrom: nil, dateTo: nil),
+              case let top = demoCategories.filter({ $0.parentId == nil }),
+              let income = top.first(where: { $0.effectiveRole == .income }),
+              let all = try? vault.createCategory(name: "1.0 Buchungen", parentId: nil, sfSymbol: "tray.full", colorHex: income.colorHex),
+              let spending = try? vault.createCategory(name: "1.2 Ausgaben", parentId: all, sfSymbol: "arrow.up.circle.fill", colorHex: income.colorHex)
+        else { return }
+        for c in top {
+            let isIncome = c.id == income.id
+            try? vault.updateCategory(id: c.id, name: isIncome ? "1.1 Einnahmen" : c.name.hasPrefix("Umbuchung") ? "1.3 Umbuchungen" : c.name,
+                                      parentId: isIncome || c.name.hasPrefix("Umbuchung") ? all : spending,
+                                      sfSymbol: c.sfSymbol, colorHex: c.colorHex)
+        }
+        // every booking needs a category, or the sum could not be the balance
+        let open = try? vault.listTransactions(filter: BookingFilter(
+            accountIds: [], categoryId: nil, includeSubcategories: true, uncategorizedOnly: true, search: nil,
+            dateFrom: nil, dateTo: nil, limit: 10_000, offset: 0, scope: .all, merchantKey: nil,
+            direction: .all, checked: nil, wholeDays: true))
+        func leaf(_ role: CategoryRole, _ name: String) -> Int64? {
+            let main = top.first { $0.effectiveRole == role && (role != .consumption || $0.name == name) }
+            let kids = demoCategories.filter { $0.parentId == main?.id }
+            return (kids.first { $0.name == name } ?? kids.last)?.id ?? main?.id
+        }
+        for b in open?.transactions ?? [] {
+            let target = b.flow == .investment ? leaf(.investment, "Wertpapiere")
+                : b.counterparty.hasPrefix("Autobank") ? leaf(.loan, "Autokredit")
+                : b.amountCents > 0 ? leaf(.income, "Sonstige Einnahmen") : leaf(.consumption, "Freizeit")
+            try? vault.setTransactionCategory(transactionId: b.id, categoryId: target)
+        }
+        try? vault.reorderCategories(parentId: all, ids: [income.id, spending])
+        setCategoryPeriod(Period.menu()[4][0], for: all)
+        setForcesPeriodOnSubcategories(true, for: all)
+        setCountsOpeningBalance(true, for: income.id)
+        expandedCategories = [all, income.id, spending]
     }
 
     /// Loads (or reloads) the throw-away demo vault with fictitious data for all banks,

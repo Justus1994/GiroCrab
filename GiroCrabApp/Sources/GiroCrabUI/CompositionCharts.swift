@@ -79,11 +79,17 @@ struct CompositionLegend: View {
 }
 
 /// Ring: segments proportional to the market value, the total in the middle, the legend beside or below.
+extension EnvironmentValues {
+    /// Size of the composition ring and tiles, set with the grip under them (1 = standard).
+    @Entry var compositionSize: CGFloat = 1
+}
+
 struct CompositionRing: View {
     @Environment(\.textScale) private var textScale
+    @Environment(\.compositionSize) private var compositionSize
     /// Dynamic Type (iOS): the hole holds the total, so the ring grows with the text, within reason.
     @ScaledMetric(relativeTo: .body) private var typeScale = 1.0
-    private var ringSize: CGFloat { 168 * textScale * min(typeScale, 1.4) }
+    private var ringSize: CGFloat { 168 * textScale * min(typeScale, 1.4) * compositionSize }
     let slices: [DepotSlice]
     let total: Int64
     let currency: String
@@ -93,6 +99,7 @@ struct CompositionRing: View {
     @State private var hovered: String?
     @State private var spot: HoverCardSpot?
 
+    private var legendScale: CGFloat { PieScale.text(height: Double(compositionSize), standard: 1) }
     private var active: String? { hovered ?? selected }
 
     private var ring: some View {
@@ -115,6 +122,7 @@ struct CompositionRing: View {
                     .lineLimit(1).fixedSize()
                 Text("Summe").appFont(.caption2).foregroundStyle(Theme.secondary)
             }
+            .environment(\.textScale, textScale * legendScale)
             .allowsHitTesting(false)
         }
         .accessibilityElement(children: .ignore)
@@ -128,7 +136,8 @@ struct CompositionRing: View {
                 ring
                 CompositionLegend(slices: slices, total: total, currency: currency, selected: selected, select: select,
                                   hovered: $hovered, spot: $spot)
-                    .frame(maxWidth: 560 * textScale, alignment: .leading)
+                    .environment(\.textScale, textScale * legendScale)
+                    .frame(maxWidth: 560 * textScale * legendScale, alignment: .leading)
                 Spacer(minLength: 0)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -229,6 +238,7 @@ enum TileInk {
 /// (macOS) or tapping a tile shows everything in a card in the bottom right corner.
 struct CompositionTreemap: View {
     @Environment(\.textScale) private var textScale
+    @Environment(\.compositionSize) private var compositionSize
     @Environment(\.self) private var environment
     /// Already folded to the tiles that are drawn.
     let slices: [DepotSlice]
@@ -245,7 +255,7 @@ struct CompositionTreemap: View {
     private var charWidth: CGFloat { digitWidth * textScale }
 
     /// About 210 pt; narrower areas get less, so the tiles stay blocks.
-    private var height: CGFloat { fixedHeight ?? min(210 * textScale, max(150 * textScale, width * 0.6)) }
+    private var height: CGFloat { fixedHeight ?? min(210 * textScale, max(150 * textScale, width * 0.6)) * compositionSize }
 
     private var focus: DepotSlice? {
         let id = hovered ?? selected

@@ -75,7 +75,7 @@ struct CategorySumChart: View {
     private func euros(_ b: Bar) -> Double { Double(b.cents) / 100 }
 
     /// Gap between neighbouring bars.
-    private func inset(_ b: Bar) -> TimeInterval { b.end.timeIntervalSince(b.start) * 0.12 }
+    private func inset(_ b: Bar) -> TimeInterval { b.end.timeIntervalSince(b.start) * 0.08 }
 
     var body: some View {
         let choice = model.effectiveCategoryBarUnit
@@ -101,9 +101,9 @@ struct CategorySumChart: View {
                         RectangleMark(xStart: .value("Zeitraum", b.start.addingTimeInterval(inset(b))),
                                       xEnd: .value("Zeitraum", b.end.addingTimeInterval(-inset(b))),
                                       yStart: .value("Summe", 0.0), yEnd: .value("Summe", euros(b)))
-                            .foregroundStyle(Money.ink(b.cents))
-                            .opacity(hit == nil || hit == b ? 0.85 : 0.35)
-                            .cornerRadius(1.5)
+                            .foregroundStyle(b.cents < 0 ? Theme.accent.opacity(0.55) : Theme.inflow.opacity(0.7))
+                            .opacity(hit == nil || hit == b ? 1 : 0.35)
+                            .cornerRadius(2.5)
                     }
                 }
                 if let h = hit {

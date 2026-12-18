@@ -110,6 +110,6 @@ struct RuleAccountPicker: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+        .background(Capsule().fill(Theme.accent.opacity(0.15)))
     }
 }

@@ -18,7 +18,7 @@ final class MainPaneLayoutTests: XCTestCase {
         #if os(macOS)
         for style in AppSurfaceStyle.allCases {
             let palette = Theme.surfaces(style)
-            for surface in [palette.sidebar, palette.inspectorBackground, palette.headerBand] {
+            for surface in [palette.rowAlternate, palette.headerBand] {
                 XCTAssertEqual(surface.light, palette.row.light, "\(style), light")
                 XCTAssertEqual(surface.dark, palette.row.dark, "\(style), dark")
             }

@@ -50,11 +50,12 @@ enum HeaderTotal {
     }
 }
 
-/// Root row of the account tree: opens the overview of all accounts, folds
+/// Heading „Konten“ and root row of the account tree: opens the overview of all accounts, folds
 /// every group away and shows the total per currency.
 struct AllAccountsRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.sidebarUsesLargeText) private var usesLargeText
+    private var selected: Bool { model.sidebarRowSelection(for: .allAccounts).isSelected }
 
     var body: some View {
         let hasAccounts = !model.allAccounts.isEmpty
@@ -72,17 +73,18 @@ struct AllAccountsRow: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(open ? "Alle Konten einklappen" : "Alle Konten ausklappen")
+                .accessibilityLabel(open ? "Konten einklappen" : "Konten ausklappen")
                 .accessibilityValue(open ? "Ausgeklappt" : "Eingeklappt")
             } else {
                 Color.clear.frame(width: DisclosureChevron.width, height: 18) // keeps the icon axis
             }
-            SidebarNavigationIcon(systemName: "square.grid.2x2")
             #if os(macOS)
             let totals = AllAccountsTotal.totals(of: model.allAccounts)
             SidebarValueRow(hasAmount: !totals.isEmpty) {
-                Text("Alle Konten").fontWeight(.semibold).appDefaultFont()
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: DisclosureChevron.gap) {
+                    Text("Konten").lineLimit(1).sidebarHeading()
+                    AccountsHeadingMenu()
+                }
             } amount: {
                 VStack(alignment: .trailing, spacing: 1) {
                     ForEach(totals, id: \.currency) { total in
@@ -95,11 +97,13 @@ struct AllAccountsRow: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                 : AnyLayout(HStackLayout(spacing: DisclosureChevron.gap))
             layout {
-                Text("Alle Konten")
-                    .fontWeight(.semibold)
-                    .lineLimit(usesLargeText ? nil : 1)
-                    .fixedSize(horizontal: false, vertical: usesLargeText)
-                    .appDefaultFont()
+                HStack(spacing: DisclosureChevron.gap) {
+                    Text("Konten")
+                        .lineLimit(usesLargeText ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: usesLargeText)
+                        .sidebarHeading()
+                    AccountsHeadingMenu()
+                }
                 if !usesLargeText {
                     Spacer(minLength: 2)
                 }
@@ -115,8 +119,8 @@ struct AllAccountsRow: View {
     private func totalAmount(_ total: (currency: String, cents: Int64)) -> some View {
         Text(Money.format(total.cents, currency: total.currency))
             .sensitive(.amounts)
-            .appFont(.footnote, weight: .semibold, monospacedDigit: true)
-            .foregroundStyle(total.cents < 0 ? Theme.negative : Theme.secondary)
+            .appFont(.callout, weight: .semibold, monospacedDigit: true)
+            .foregroundStyle(selected || !SidebarSum.isShort(total.cents, currency: total.currency, accounts: model.allAccounts) ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.negative))
             .lineLimit(1)
             .fixedSize()
     }

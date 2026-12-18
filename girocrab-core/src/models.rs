@@ -984,6 +984,21 @@ pub struct BookingFilter {
     #[uniffi(default)]
     #[cfg_attr(feature = "serde", serde(default))]
     pub exclude_archived_accounts: bool,
+    /// Each of these categories in its own date range (#425, "Zeiträume der Unterkategorien");
+    /// non-empty = replaces `category_id` / `include_subcategories`. `date_from` / `date_to`
+    /// still bound the whole. One entry per category, without its subcategories.
+    #[uniffi(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub category_ranges: Vec<CategoryRange>,
+}
+
+/// One category (without its subcategories) in its own date range (#425); ISO dates, `None` = open.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct CategoryRange {
+    pub category_id: i64,
+    pub date_from: Option<String>,
+    pub date_to: Option<String>,
 }
 
 /// Serde default of [`Account::include_in_total`].

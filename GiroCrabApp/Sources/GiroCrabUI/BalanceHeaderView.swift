@@ -103,7 +103,6 @@ struct StreamHeaderCard: View {
     @State private var hoveredHeaderButton: HeaderHoverHint?
     #endif
     @State private var showDocuments = false
-    @AppStorage("showAccountAnalytics") private var showAnalytics: Bool = false
     /// Where the tag button sits in the filter row: the tag popover points at it (#228).
     @State private var tagButtonFrame: CGRect = .zero
     @State private var showAmountFilter = false
@@ -119,6 +118,20 @@ struct StreamHeaderCard: View {
     @AppStorage(ViewLayout.headerCardAvailabilityPlacementKey) private var cardPlacement = CardAvailabilityPlacement.trailing
     #endif
     @AppStorage(BalanceChartStyle.defaultsKey) private var chartStyle: BalanceChartStyle = .line
+    /// Height of the chart in the header, changed with the grip under it.
+    @AppStorage("headerChart.height") private var headerChartHeight = 56.0
+    /// The forecast in the header chart (dashed, next 60 days); switched in the chart's menu.
+    @AppStorage(ForecastData.headerKey) private var showForecast = true
+    @State private var forecastPoints: [ForecastData.Point] = []
+    @AppStorage(ForecastData.horizonKey) private var forecastDays = ForecastData.horizon
+    @AppStorage(ForecastData.bandKey) private var showBand = true
+    @AppStorage(ForecastData.lowestKey) private var showLowest = true
+    @AppStorage(ForecastData.shareKey) private var forecastShare = 0.0
+    @State private var headerChartLive: Double?
+    #if os(macOS)
+    @State private var pendingCents: Int64 = 0
+    #endif
+    @Environment(\.textScale) private var headerTextScale
     @AppStorage(ViewLayout.headerChartCollapsedKey) private var chartCollapsed: Bool = false
     @AppStorage(BalanceBarUnit.defaultsKey) private var barUnit: BalanceBarUnit = .automatic
 
@@ -335,6 +348,15 @@ struct StreamHeaderCard: View {
             if !compactHeader {
                 Text(hb.label).appFont(.caption).foregroundStyle(BandText.secondary)
                     .help(availableHelp)
+                #if os(macOS)
+                if pendingCents != 0 {
+                    Text("nach Vorgemerktem \(Money.format(hb.cents + pendingCents, currency: model.balanceCurrency))")
+                        .sensitive(.amounts)
+                        .appFont(.caption, monospacedDigit: true).foregroundStyle(BandText.secondary)
+                        .lineLimit(1).fixedSize()
+                        .help("Der Kontostand, sobald die vorgemerkten Buchungen gebucht sind.")
+                }
+                #endif
                 // „Alle Konten“: the sidebar's total beside „Verfügbar“ (#2560)
                 if let overall = model.headerOverallTotal {
                     OverallTotalLine(cents: overall, currency: model.balanceCurrency, stacked: stacked)
@@ -390,7 +412,7 @@ struct StreamHeaderCard: View {
     var body: some View {
         if part == .filters {
             // an area of its own: a soft accent tint, whatever colour the band above has
-            filterRow.flatSection(vertical: 8).background(Theme.accent.opacity(0.1))
+            filterRow.flatSection(vertical: 8).background(Theme.card)
         } else {
             figures
         }
@@ -441,12 +463,18 @@ struct StreamHeaderCard: View {
                             accountNote(a)
                             #endif
                         } else {
+                            // Mac: the sidebar's bottom bar says it, once is enough
+                            #if !os(macOS)
                             Text(model.lastSyncText)
+                            #endif
                         }
                     }
                     .appFont(.caption)
                     .foregroundStyle(BandText.secondary)
                     }
+                    #if os(macOS)
+                    if !model.isOrderSelection, analysis.kpis { kpiLine }
+                    #endif
                 }
                 #if os(iOS)
                 .contextMenu {
@@ -494,22 +522,112 @@ struct StreamHeaderCard: View {
             } else if analysis.controls && model.scope != .investments {
                 VStack(alignment: .leading, spacing: 4) {
                     if analysis.chart {
-                        headerChart
+                        if wide {
+                            // Mac and iPad: drag the grip under the header to look closer (docs/AUSWERTUNG_UI.md)
+                            headerChart
+                                .chartTextScale(height: headerChartLive ?? headerChartHeight, standard: 56, base: headerTextScale)
+                                .frame(height: headerChartLive ?? headerChartHeight)
+                        } else {
+                            // iPhone: 44 pt = HIG minimum hit region (the chart is tappable)
+                            headerChart.frame(height: 44)
+                        }
                     }
-                    // below the chart, also while it is hidden (#634)
-                    HeaderChartControls(collapsed: $chartCollapsed) { chartUnitMenu }
+                    // below the chart, also while it is hidden (#634): its type, bar width and what it shows,
+                    // all in one row (macOS too; the toolbar keeps only list / table)
+                    #if os(macOS)
+                    HStack {
+                        if showsForecastHere, !chartCollapsed, chartStyle == .line, let low = ForecastData.lowest(forecastPoints) {
+                            Text("Tiefster Stand \(Money.format(low.cents, currency: model.balanceCurrency)), erwartet am \(DateText.medium(low.day))")
+                                .appFont(.caption, monospacedDigit: true)
+                                .foregroundStyle(low.cents < 0 ? AnyShapeStyle(Theme.warning) : AnyShapeStyle(BandText.secondary)).sensitive(.amounts)
+                        }
+                        Spacer()
+                        HeaderViewButton(collapsed: $chartCollapsed, offersForecast: model.selectionHasBalances)
+                    }
+                    #else
+                    HeaderChartControls(collapsed: $chartCollapsed) {
+                        chartUnitMenu
+                        if wide && !chartCollapsed && model.selectionHasBalances && chartStyle == .line {
+                            Divider().frame(height: 14)
+                            ChartShowOptions()
+                        }
+                    }
+                    #endif
                 }
             }
 
+            #if !os(macOS)
             if analysis.kpis, !model.isOrderSelection {
-                kpis
+            if wide {
+                HStack(spacing: 0) { kpis }
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // iPhone: the same three figures in one line
+                HStack(spacing: 10) {
+                    Text("Ausgaben \(kpiValue(-model.consumptionThisMonth))").foregroundStyle(Theme.outflow).sensitive(.amounts)
+                    Text("Einnahmen \(kpiValue(model.incomeThisMonth))").foregroundStyle(Theme.inflow).sensitive(.amounts)
+                    Text("Übrig \(kpiValue(model.incomeThisMonth - model.consumptionThisMonth))").foregroundStyle(Theme.secondary).sensitive(.amounts)
+                    Spacer(minLength: 0)
+                }
+                .appFont(.caption, weight: .medium, monospacedDigit: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             }
+            }
+            #endif
 
             if part == .all {
                 filterRow
             }
+            // the grip sits at the lower edge of the header, between it and the tiles below
+            // (it sizes the chart above); not between the chart and its figures
+            if wide && analysis.controls && model.scope != .investments && analysis.chart {
+                ChartResizeGrip(stored: $headerChartHeight, live: $headerChartLive, range: 56...480, standard: 56)
+            }
         }
         .flatSection(vertical: compactHeader ? 5 : ViewLayout.sectionPadding)
+        #if os(macOS)
+        .task(id: "\(model.headerBalanceAccounts)#\(model.totalsVersion)") {
+            let sum = await model.pendingSum(accounts: model.headerBalanceAccounts)
+            if !Task.isCancelled { pendingCents = sum }
+        }
+        #endif
+    }
+
+    /// The forecast in the header chart: Mac only for now (the iPhone/iPad chart is 44 pt high and
+    /// has no row below it to switch the forecast off).
+    private var showsForecastHere: Bool { wide && showForecast && model.selectionHasBalances }
+
+    /// Mac and iPad: the full header (three figures, a sizable chart with its options);
+    /// iPhone: the compact one.
+    private var wide: Bool {
+        #if os(macOS)
+        true
+        #else
+        sizeClass != .compact
+        #endif
+    }
+
+    /// Mac: the forecast is one dashed line with its lowest day, no band.
+    private static var showsForecastBand: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
+        #endif
+    }
+
+    private var forecastKey: String {
+        "\(showForecast)#\(forecastDays)#\(model.selectionHasBalances)#\(model.currentFilter.accountIds)#\(model.headerBalance?.cents ?? 0)#\(model.totalsVersion)"
+    }
+
+    private func loadForecast() async {
+        guard showForecast, model.selectionHasBalances, let balance = model.headerBalance?.cents else { forecastPoints = []; return }
+        let result = await model.loadForecast(balance: balance, accounts: model.currentFilter.accountIds, days: forecastDays)
+        guard !Task.isCancelled else { return }
+        forecastPoints = result.points
+        ForecastToggle.lastDaily = result.dailyCents
     }
 
     private var isCategory: Bool {
@@ -522,15 +640,6 @@ struct StreamHeaderCard: View {
         dynamicTypeSize.isAccessibilitySize && chartStyle != .pie && !isCategory
         #else
         false
-        #endif
-    }
-
-    private var headerChartHeight: CGFloat {
-        #if os(iOS)
-        // 44 pt is the minimum hit region. Room for the chart axes grows with their labels.
-        usesLargerBalanceAxes ? accessibleBalanceChartHeight : 44
-        #else
-        56
         #endif
     }
 
@@ -566,13 +675,15 @@ struct StreamHeaderCard: View {
                 }
             }
             .contextMenu { ChartStyleInlinePicker() }
-            .frame(height: headerChartHeight)
         } else if case .category = model.shownSelection {
-            CategorySumChart(sums: model.categoryHistory, style: chartStyle)
-                .frame(height: headerChartHeight)
+            // a category's sums per month read as bars: a line between a few month totals only slopes
+            CategorySumChart(sums: model.categoryHistory, style: chartStyle == .line ? .bars : chartStyle)
         } else {
-            BalanceChart(points: model.history, currency: model.historyCurrency, usesLargerAxisLabels: usesLargerBalanceAxes,
-                         preferredChartHeight: headerChartHeight) { model.jumpToDay($0) }
+            BalanceChart(points: model.history, forecast: showsForecastHere ? forecastPoints : [],
+                         offersForecast: model.selectionHasBalances, showsBand: Self.showsForecastBand && showBand, showsLowest: Self.showsForecastBand ? showLowest : true,
+                         forecastShare: forecastShare, onForecastShare: { forecastShare = $0 },
+                         currency: model.historyCurrency) { model.jumpToDay($0) }
+                .task(id: forecastKey) { await loadForecast() }
         }
     }
 
@@ -581,99 +692,78 @@ struct StreamHeaderCard: View {
         model.selectionFiguresMissing ? "–" : Money.format(cents, currency: model.balanceCurrency)
     }
 
-    #if os(iOS)
-    private var kpis: some View {
-        let consumption = Text("Konsum \(kpiValue(-model.consumptionThisMonth))")
-            .foregroundStyle(Theme.outflow).sensitive(.amounts)
-        let income = Text("Einnahmen \(kpiValue(model.incomeThisMonth))")
-            .foregroundStyle(BandText.inflow).sensitive(.amounts)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                consumption
-                income
-                Spacer(minLength: 0)
-            }
-            .lineLimit(1)
-            VStack(alignment: .leading, spacing: 4) {
-                consumption
-                income
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .appFont(.caption, weight: .medium, monospacedDigit: true)
-    }
-    #else
-    private var kpis: some View {
-        ViewThatFits(in: .horizontal) {
-            // Text ×1.3: straight to 2×2, four columns would cut titles and amounts.
-            if textScale < 1.25 {
-            HStack(spacing: 0) {
-                consumptionKPI()
-                kpiDivider
-                investmentKPI()
-                kpiDivider
-                incomeKPI()
-                kpiDivider
-                fixedCostsKPI()
-                kpiDivider
-                freeKPI()
-            }
-            }
-            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 4) {
-                GridRow {
-                    consumptionKPI()
-                    investmentKPI()
-                }
-                GridRow {
-                    incomeKPI()
-                    fixedCostsKPI()
-                }
-                GridRow {
-                    freeKPI()
-                }
-            }
-            VStack(spacing: 4) {
-                consumptionKPI(keepsAmountsVisible: false)
-                investmentKPI(keepsAmountsVisible: false)
-                incomeKPI(keepsAmountsVisible: false)
-                fixedCostsKPI(keepsAmountsVisible: false)
-                freeKPI(keepsAmountsVisible: false)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
     /// "Zusätzlich" line of a tile: its value in the currencies other than EUR (#1049); none while loading.
     private func kpiExtra(_ pick: (CurrencyFlow) -> Int64) -> String? {
         model.selectionFiguresMissing ? nil : model.otherCurrencyText(pick)
     }
 
-    private func consumptionKPI(keepsAmountsVisible: Bool = true) -> some View {
-        KPI(title: "Konsumausgaben", subtitle: LocalizedStringKey(model.periodSubtitle), value: kpiValue(-model.consumptionThisMonth), tint: Theme.outflow,
-            extra: kpiExtra { -$0.consumptionCents }, keepsAmountsVisible: keepsAmountsVisible)
+    #if os(macOS)
+    /// The three figures in one line under the title; the period is named in the filter row.
+    private var kpiLine: some View {
+        let left = model.incomeThisMonth - model.consumptionThisMonth
+        return HStack(alignment: .firstTextBaseline, spacing: 24) {
+            figure("Ausgaben", -model.consumptionThisMonth, Theme.outflow, extra: kpiExtra { -$0.consumptionCents })
+                .help("Ausgaben ohne Sparpläne und Umbuchungen")
+            figure("Einnahmen", model.incomeThisMonth, Theme.inflow, extra: kpiExtra { $0.incomeCents })
+            Button { model.showRecurringSheet = true } label: {
+                figure("Übrig", left, left >= 0 ? Theme.inflow : Theme.outflow)
+            }
+            .buttonStyle(.plain)
+            .help(redaction.masking(leftDetail, .amounts))
+        }
+        .padding(.top, 3)
     }
 
-    private func investmentKPI(keepsAmountsVisible: Bool = true) -> some View {
-        KPI(title: "Investiert", subtitle: "Sparpläne & Perks", value: kpiValue(model.investedThisMonth), tint: Theme.invest,
-            extra: kpiExtra { $0.investedCents }, keepsAmountsVisible: keepsAmountsVisible)
+    private func figure(_ title: LocalizedStringKey, _ cents: Int64, _ tint: Color, extra: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(title).appFont(.callout).foregroundStyle(BandText.secondary)
+                Text(kpiValue(cents)).appFont(.body, weight: .semibold, monospacedDigit: true).foregroundStyle(tint).sensitive(.amounts)
+            }
+            if let extra {
+                Text("Zusätzlich: \(extra)").appFont(.caption2, monospacedDigit: true).foregroundStyle(BandText.secondary).sensitive(.amounts)
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
+    #endif
 
-    private func incomeKPI(keepsAmountsVisible: Bool = true) -> some View {
+    /// Three figures (Ausgaben, Einnahmen, Übrig): what was spent, what came in, what is left.
+    /// Invested money and the fixed costs still due are details of „Übrig“ (its line and its click).
+    @ViewBuilder
+    private var kpis: some View {
+        let missing = model.selectionFiguresMissing
+        let left = model.incomeThisMonth - model.consumptionThisMonth
+        KPI(title: "Ausgaben", subtitle: LocalizedStringKey(model.periodSubtitle), value: kpiValue(-model.consumptionThisMonth), tint: Theme.outflow,
+            extra: kpiExtra { -$0.consumptionCents })
+            .help("Ausgaben ohne Sparpläne und Umbuchungen")
+        kpiDivider
         KPI(title: "Einnahmen", subtitle: LocalizedStringKey(model.periodSubtitle), value: kpiValue(model.incomeThisMonth), tint: Theme.inflow,
-            extra: kpiExtra { $0.incomeCents }, keepsAmountsVisible: keepsAmountsVisible)
+            extra: kpiExtra { $0.incomeCents })
+        kpiDivider
+        Button { model.showRecurringSheet = true } label: {
+            KPI(title: "Übrig", subtitle: missing ? "–" : LocalizedStringKey(leftDetail),
+                value: kpiValue(left), tint: left >= 0 ? Theme.inflow : Theme.outflow, disclosure: true)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .help("Einnahmen minus Ausgaben. Klick: wiederkehrende Zahlungen")
     }
 
-    /// Income less consumption and investments; other currencies only in their own „Zusätzlich“ line (#569).
-    private func freeKPI(keepsAmountsVisible: Bool = true) -> some View {
-        let cents = model.freeThisMonth
-        return KPI(title: "Frei verfügbar", subtitle: LocalizedStringKey(model.periodSubtitle),
-                   value: model.selectionFiguresMissing ? "–" : Money.signed(cents, currency: model.balanceCurrency),
-                   tint: cents >= 0 ? Theme.inflow : Theme.outflow,
-                   extra: kpiExtra { FreeCash.cents(income: $0.incomeCents, consumption: $0.consumptionCents, invested: $0.investedCents) },
-                   keepsAmountsVisible: keepsAmountsVisible)
-            .help("Einnahmen abzüglich Konsumausgaben und Investitionen im Zeitraum")
+    /// „davon 1.250 € angelegt · Fixkosten offen 289 €“: the two figures that used to be tiles of their own.
+    private var leftDetail: String {
+        var parts: [String] = []
+        if model.investedThisMonth != 0 {
+            parts.append(String(localized: "\(Money.format(model.investedThisMonth, currency: model.balanceCurrency)) angelegt"))
+        }
+        let open = model.recurringMonth?.openExpenseCents ?? 0
+        if open != 0 {
+            parts.append(String(localized: "Fixkosten offen \(Money.format(-open, currency: model.balanceCurrency))"))
+        }
+        return parts.isEmpty ? model.periodSubtitle : parts.joined(separator: " · ")
     }
 
     /// Hairline between the flat KPI columns (instead of a bordered tile each).
@@ -682,25 +772,6 @@ struct StreamHeaderCard: View {
             .frame(height: 30)
             .padding(.vertical, 4)
     }
-
-    /// Recurring expenses still due this month (GitHub #35); opens the overview.
-    @ViewBuilder
-    private func fixedCostsKPI(keepsAmountsVisible: Bool = true) -> some View {
-        let open = model.recurringMonth?.items.filter { !$0.booked && $0.amountCents < 0 }.count ?? 0
-        // like the other tiles: none of the previous selection's figures while loading or after a failed load
-        let missing = model.selectionFiguresMissing
-        Button { model.showRecurringSheet = true } label: {
-            KPI(title: "Fixkosten offen", subtitle: missing ? "Diesen Monat" : "Diesen Monat · \(open) offen",
-                value: missing ? "–" : Money.format(-(model.recurringMonth?.openExpenseCents ?? 0), currency: model.balanceCurrency), tint: Theme.outflow,
-                disclosure: true, keepsAmountsVisible: keepsAmountsVisible)
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .help("Wiederkehrende Buchungen anzeigen")
-        .accessibilityHint("Öffnet die Übersicht der wiederkehrenden Buchungen")
-    }
-
-    #endif
 
     @ViewBuilder
     private var filterRow: some View {
@@ -731,14 +802,6 @@ struct StreamHeaderCard: View {
         .capturablePopover(isPresented: $model.showCustomPeriod, arrowEdge: .bottom) {
             CustomPeriodForm()
         }
-        #if os(macOS)
-        // anchored on the tag button, so its arrow points there and not at the row's middle
-        .capturablePopover(isPresented: $model.showTagFilter,
-                           attachmentAnchor: tagButtonFrame.isEmpty ? .rect(.bounds) : .rect(.rect(tagButtonFrame)),
-                           arrowEdge: .bottom) {
-            TagFilterPopover()
-        }
-        #endif
     }
 
     #if os(macOS)
@@ -881,10 +944,6 @@ struct StreamHeaderCard: View {
             }
             .buttonStyle(.plain)
             .help("Nach Betrag filtern")
-            // On the pill itself, so the arrow points at it (not at the middle of the row).
-            .capturablePopover(isPresented: $showAmountFilter, arrowEdge: .bottom) {
-                AmountFilterForm(isPresented: $showAmountFilter)
-            }
             if filter.isActive {
                 Button { model.interactiveAmountFilter = AmountFilter() } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -968,12 +1027,19 @@ struct StreamHeaderCard: View {
     private var filterControls: some View {
         HStack(spacing: 12) {
             #if os(macOS)
-            ForEach(BookingHeaderLayoutStore.shared.layout.visibleRows, id: \.self) { row in
-                switch row {
-                case .item(let item): filterControl(item)
-                case .separator: headerSeparator
-                }
-            }
+            periodMenu
+            bookingFilterMenu
+            FilterSlider(left: Text("Alle"),
+                         right: Text(verbatim: model.uncategorizedLabel + (model.uncategorizedPillCount.map { " (\($0))" } ?? "")),
+                         position: Binding(get: { model.sidebarSelection == .uncategorized ? 1 : -1 },
+                                           set: { if ($0 == 1) != (model.sidebarSelection == .uncategorized) { model.toggleUncategorizedPill() } }))
+                .disabled(model.scope != .all)
+                .padding(.leading, 10)
+            FilterSlider(left: Text("Geprüft"), right: Text("Ungeprüft"), hasMiddle: true,
+                         position: Binding(get: { model.statusFilter == .checked ? -1 : model.statusFilter == .new ? 1 : 0 },
+                                           set: { model.interactiveStatusFilter = $0 < 0 ? .checked : $0 > 0 ? .new : .all }))
+                .padding(.leading, 10)
+            documentsButton
             #else
             ForEach(BookingHeaderLayout.Item.allCases, id: \.self) { filterControl($0) }
             #endif
@@ -988,14 +1054,15 @@ struct StreamHeaderCard: View {
         case .filters: bookingFilterMenu
         case .tags:
             #if os(macOS)
-            if model.showsTagFilter {
+            // tags, accounts and amount are chosen in the filter menu; their pills show while they are set
+            if model.showsTagFilter && model.tagFilter.isActive {
                 TagFilterButton { tagButtonFrame = $0 }
                     .filterPill(active: model.tagFilter.isActive)
             }
             #endif
         case .accounts:
-            if model.showsAccountFilter && model.accountFilterCandidates.count > 1 { categoryAccountMenu }
-        case .amount: amountFilterPill
+            if model.showsAccountFilter && model.accountFilterCandidates.count > 1 && !model.categoryAccountIDs.isEmpty { categoryAccountMenu }
+        case .amount: if model.amountFilter.isActive { amountFilterPill }
         case .uncategorized: uncategorizedPill
         case .unchecked: uncheckedPill
         #if os(iOS)
@@ -1008,7 +1075,7 @@ struct StreamHeaderCard: View {
                 .disabled(model.selectedAccountForSync == nil)
         #endif
         case .documents: documentsButton
-        case .analytics: analyticsButton
+        case .analytics: EmptyView() // the tiles show in every account view; nothing to switch
         }
     }
 
@@ -1017,6 +1084,7 @@ struct StreamHeaderCard: View {
         @Bindable var model = model
         // One filter menu keeps the row narrow.
         Menu {
+            #if !os(macOS)
             // Inline pickers show no title in a menu: name each group with a section header.
             Section("Status") {
                 Picker("Status", selection: $model.interactiveStatusFilter) {
@@ -1032,38 +1100,65 @@ struct StreamHeaderCard: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
-            if model.showsSubcategoryFilter {
+            // subcategories always count into their main category; only their periods are a choice
+            if model.showsSubcategoryFilter, model.offersSubcategoryPeriods {
                 Section {
-                    Toggle("Unterkategorien einbeziehen", isOn: $model.interactiveIncludeSubcategories)
+                    Toggle("Zeiträume der Unterkategorien verwenden", isOn: $model.interactiveUsesSubcategoryPeriods)
+                }
+            }
+            #else
+            if model.showsCategorySumsPin {
+                Toggle("Filter an diese Kategorie binden", systemImage: "pin", isOn: Binding(
+                    get: { model.shownCategoryPinned }, set: { _ in model.toggleCategoryPin() }))
+            }
+            #endif
+            // everything that narrows the list in one place (tags, accounts, amount)
+            Section {
+                #if os(macOS)
+                if model.showsTagFilter {
+                    Button(model.tagFilter.isActive ? "Tags (aktiv) …" : "Tags …", systemImage: "tag") { model.showTagFilter = true }
+                }
+                #endif
+                if model.showsAccountFilter && model.accountFilterCandidates.count > 1 {
+                    categoryAccountMenu
+                }
+                Button(model.amountFilter.isActive ? "Betrag (aktiv) …" : "Betrag …", systemImage: "eurosign.circle") { showAmountFilter = true }
+            }
+            if model.hasActiveListFilters {
+                Section {
+                    Button("Alle Filter zurücksetzen", systemImage: "xmark.circle") { model.resetListFilters(inBackground: true) }
                 }
             }
         } label: {
             #if os(iOS)
             if sizeClass == .compact {
                 // icon only: the period menu label takes most of the width
-                Image(systemName: model.filterSymbol)
-                    .accessibilityLabel(model.filterTitle)
+                Image(systemName: activeFilterCount == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    .accessibilityLabel(String(localized: "Filter"))
             } else {
-                Label(model.filterTitle, systemImage: model.filterSymbol)
+                Label(activeFilterCount == 0 ? String(localized: "Filter") : String(localized: "Filter · \(activeFilterCount)"),
+                      systemImage: activeFilterCount == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     .lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
             #else
-            Label {
-                if model.statusFilter == .all && model.directionFilter == .all {
-                    Text("Filter")
-                } else {
-                    Text(model.filterTitle)
-                }
-            } icon: {
-                Image(systemName: model.filterSymbol)
-            }
-            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            Label(activeFilterCount == 0 ? String(localized: "Filter") : String(localized: "Filter · \(activeFilterCount)"),
+                  systemImage: activeFilterCount == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
             #endif
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .filterPill(active: model.statusFilter != .all || model.directionFilter != .all || (model.showsSubcategoryFilter && !model.includeSubcategories))
-        .help("Buchungen filtern")
+        .filterPill(active: activeFilterCount > 0)
+        .help("Konten, Tags und Betrag")
+        #if os(macOS)
+        .background {
+            Color.clear.capturablePopover(isPresented: $model.showTagFilter, arrowEdge: .bottom) { TagFilterPopover() }
+        }
+        #endif
+        // the amount form opens from the menu, its arrow on the menu
+        .capturablePopover(isPresented: $showAmountFilter, arrowEdge: .bottom) {
+            AmountFilterForm(isPresented: $showAmountFilter)
+        }
     }
 
     #if os(iOS)
@@ -1117,26 +1212,13 @@ struct StreamHeaderCard: View {
         }
     }
 
-    @ViewBuilder
-    private var analyticsButton: some View {
-        if showStatistics, !model.showsOverview, !model.isOrderSelection, model.scope != .investments, !model.allAccounts.isEmpty {
-            #if os(macOS)
-            headerIconButton("Analyse", symbol: "chart.bar.xaxis", active: showAnalytics, action: toggleAnalytics)
-            #else
-            Button(action: toggleAnalytics) {
-                Label("Analysen", systemImage: "chart.bar.xaxis")
-                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                    .labelStyle(.iconOnly)
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(showAnalytics ? Color.accentColor : Theme.secondary)
-            .help("Cashflow und Budgets für dieses Konto ein-/ausblenden")
-            #endif
-        }
-    }
-
-    private func toggleAnalytics() {
-        withAnimation(Motion.animation(.easeInOut(duration: 0.25))) { showAnalytics.toggle() }
+    /// How many list filters are set (the period is a view choice, not counted).
+    private var activeFilterCount: Int {
+        var set = [model.tagFilter.isActive, !model.categoryAccountIDs.isEmpty, model.amountFilter.isActive]
+        #if !os(macOS)
+        set += [model.statusFilter != .all, model.directionFilter != .all] // Mac: the slider and the tab show them
+        #endif
+        return set.filter { $0 }.count
     }
 
     @ViewBuilder
@@ -1236,9 +1318,9 @@ private struct FilterPill: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         let text: Color = amber ? (active ? Color(red: 2 / 255, green: 6 / 255, blue: 23 / 255) : Theme.warning)
-            : (active ? .white : Theme.text)
+            : (active ? Theme.signal : Theme.text)
         let fill: Color = amber ? Self.amberFill.opacity(active ? 1 : 0.18)
-            : (active ? Theme.accent : Color(red: 128 / 255, green: 136 / 255, blue: 150 / 255).opacity(0.16))
+            : (active ? Theme.signal.opacity(0.16) : Theme.neutralTile)
         content
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
@@ -1368,12 +1450,26 @@ struct BalanceChart: View {
     @Environment(\.headerBandTone) private var bandTone
     @Environment(\.surfaceStyle) private var surfaceStyle
     @AppStorage(HeaderBand.defaultsKey) private var bandHex = ""
-    private var ink: Color { onBand ? .white : Theme.accent }
+    private var ink: Color { Theme.accent }
     let points: [DailyBalance]
+    /// The expected balance from today on (dashed, after the balance line); empty = no forecast.
+    var forecast: [ForecastData.Point] = []
+    /// The header chart offers the forecast switch in its menu (not the wealth chart).
+    var offersForecast = false
+    /// What of the forecast is drawn (the options below the chart).
+    var showsBand = true
+    var showsLowest = true
+    /// Share of the plot width the forecast takes (0 = its true length in days); dragging the
+    /// „Heute“ line changes it, the forecast keeps all its days (they are drawn closer together).
+    var forecastShare: Double = 0
+    var onForecastShare: ((Double) -> Void)? = nil
+    /// Marks the day at the top of the scrolled booking list (the header chart; not on the start page).
+    var followsList = true
     /// Currency of the points (the header chart: `AppModel.historyCurrency`).
     var currency = "EUR"
     var usesLargerAxisLabels = false
     var preferredChartHeight: CGFloat? = nil
+    @State private var liveShare: Double?
     /// Click on a day (jump to its bookings or pin a reference date).
     var onSelect: ((Date) -> Void)? = nil
     /// Click callback receiving the represented date range `(start, last)` (same day in line mode,
@@ -1420,6 +1516,12 @@ struct BalanceChart: View {
         let date: Date
         let euros: Double
         let floor: Double
+    }
+
+    private struct BandPoint {
+        let date: Date
+        let low: Double
+        let high: Double
     }
 
     fileprivate struct Point: Identifiable, Equatable {
@@ -1499,8 +1601,21 @@ struct BalanceChart: View {
         /// Whole days from the first point to the last: the x-scale `unit: .day` marks get.
         var xDomain: ClosedRange<Date> = Date.distantPast...Date.distantPast
         var buckets: [BalanceBucket] = []
+        /// The forecast at `dayMiddle` (its `floor` is unused).
+        var ahead: [PlotPoint] = []
+        /// The band around it.
+        var band: [BandPoint] = []
+        var today: Date?
+        var compressed = false
+        var aheadMonths: [(date: Date, label: String)] = []
     }
     @State private var prepared = Prepared()
+
+    /// How much closer the forecast's days are drawn than the past ones (1 = the same).
+    static func forecastFactor(share: Double, pastDays: Double, aheadDays: Double) -> Double {
+        guard share > 0, share < 1, pastDays > 0, aheadDays > 0 else { return 1 }
+        return pastDays * share / (1 - share) / aheadDays
+    }
 
     /// A year of days is drawn in full: 367 (both ends and a leap day), rounded up to whole
     /// stretches of `thinned`. Longer histories are thinned, where the hover marker may sit off
@@ -1530,6 +1645,9 @@ struct BalanceChart: View {
         h.combine(points.first?.date)
         h.combine(points.last?.date)
         h.combine(points.reduce(Int64(0)) { $0 &+ $1.balanceCents })
+        h.combine(forecast.count)
+        h.combine(Int(((liveShare ?? forecastShare) * 1000).rounded()))
+        h.combine(forecast.reduce(Int64(0)) { $0 &+ $1.cents })
         return h.finalize()
     }
 
@@ -1541,14 +1659,33 @@ struct BalanceChart: View {
             }
             prepared.pts = all
             prepared.drawn = Self.thinned(all, to: Self.maxDrawnPoints)
-            prepared.low = all.map(\.euros).min() ?? 0
-            prepared.high = all.map(\.euros).max() ?? 1
+            let ahead = forecast.flatMap { [Double($0.lowCents ?? $0.cents) / 100, Double($0.highCents ?? $0.cents) / 100] }
+            prepared.low = (all.map(\.euros) + ahead).min() ?? 0
+            prepared.high = (all.map(\.euros) + ahead).max() ?? 1
+            // the forecast's days, drawn closer together when it takes a smaller share of the width
+            let todayMid = forecast.first.flatMap { DateText.date($0.day) }.map(Self.dayMiddle)
+            let pastDays = all.first.flatMap { f in todayMid.map { $0.timeIntervalSince(f.date) / 86_400 } } ?? 0
+            let factor = Self.forecastFactor(share: liveShare ?? forecastShare, pastDays: pastDays, aheadDays: Double(max(forecast.count - 1, 1)))
+            func place(_ k: Int) -> Date? { todayMid.map { $0.addingTimeInterval(Double(k) * 86_400 * factor) } }
+            prepared.ahead = forecast.enumerated().compactMap { k, f in place(k).map { PlotPoint(date: $0, euros: Double(f.cents) / 100, floor: 0) } }
+            prepared.band = forecast.enumerated().compactMap { k, f in
+                place(k).map { BandPoint(date: $0, low: Double(f.lowCents ?? f.cents) / 100, high: Double(f.highCents ?? f.cents) / 100) }
+            }
+            prepared.today = todayMid
+            prepared.compressed = factor != 1
+            // month starts in the forecast, at their drawn place (the axis labels only the past then)
+            prepared.aheadMonths = factor == 1 ? [] : forecast.enumerated().compactMap { k, f in
+                guard k > 0, f.day.hasSuffix("-01"), let d = DateText.date(f.day), let x = place(k) else { return nil }
+                return (x, d.formatted(.dateTime.month(.abbreviated)))
+            }
             let floor = prepared.yDomain.lowerBound
             prepared.plotted = prepared.drawn.map { PlotPoint(date: Self.dayMiddle($0.date), euros: $0.euros, floor: floor) }
             let calendar = Calendar.current
             if let first = all.first.flatMap({ calendar.dateInterval(of: .day, for: $0.date) }),
                let last = all.last.flatMap({ calendar.dateInterval(of: .day, for: $0.date) }) {
-                prepared.xDomain = first.start...last.end
+                // the forecast widens the axis to its last day
+                let end = prepared.ahead.last.map { max($0.date.addingTimeInterval(43_200), last.end) } ?? last.end
+                prepared.xDomain = first.start...end
             } else {
                 let today = calendar.startOfDay(for: .now)
                 prepared.xDomain = today...today
@@ -1650,7 +1787,8 @@ struct BalanceChart: View {
 
     /// Days the x-axis covers in the drawn style.
     private var xSpan: Double {
-        drawStyle == .bars ? spanDays(buckets.first?.start, buckets.last?.last) : spanDays(pts.first?.date, pts.last?.date)
+        drawStyle == .bars ? spanDays(buckets.first?.start, buckets.last?.last)
+            : spanDays(pts.first?.date, current.ahead.last?.date ?? pts.last?.date)
     }
 
     /// Keeps `xStride` at the spacing the axis draws. A new span or text size changes the drawn
@@ -1748,6 +1886,9 @@ struct BalanceChart: View {
     /// Right click (long press on iOS): switch between line and bars right at the chart.
     @ViewBuilder private var styleMenu: some View {
         ChartStyleInlinePicker()
+        if drawStyle == .line && offersForecast {
+            Menu("Prognose") { ForecastToggle() }
+        }
         if drawStyle == .bars {
             Picker("Balken je", selection: $barUnit) {
                 ForEach(BalanceBarUnit.balanceCases) { Text($0.title).tag($0) }
@@ -1788,7 +1929,7 @@ struct BalanceChart: View {
     /// Marker for the hovered day, else the day at the top of the scrolled list. Drawn in the
     /// overlay, outside the chart's marks, so moving it does not rebuild the line.
     @ViewBuilder private func marker(in all: [Point], proxy: ChartProxy, geo: GeometryProxy) -> some View {
-        if let m = hover.point ?? followedPoint(in: all), let plot = proxy.plotFrame,
+        if let m = hover.point ?? (followsList ? followedPoint(in: all) : nil), let plot = proxy.plotFrame,
            let x = proxy.position(forX: Self.dayMiddle(m.date)), let y = proxy.position(forY: m.euros) {
             let frame = geo[plot]
             let left = m.id * 2 > all.count
@@ -1810,7 +1951,6 @@ struct BalanceChart: View {
         }
     }
 
-    private static let bandAreaFill = LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)
     private static let lineStroke = StrokeStyle(lineWidth: 1.5)
 
     /// Area and line of the balance: one plot each instead of two marks per point, because Charts
@@ -1821,12 +1961,12 @@ struct BalanceChart: View {
     /// and rejects it ("'buildPartialBlock(first:)' is unavailable"). Newer compilers accept that
     /// code, so a local build passing proves nothing. Here the plots are joined with an explicit
     /// call to the `buildBlock` of macOS 15.
-    private static func balanceSeries(_ cur: Prepared, onBand: Bool) -> AnyChartContent {
+    private static func balanceSeries(_ cur: Prepared) -> AnyChartContent {
         let area = AreaPlot(cur.plotted, x: .value("Tag", \.date), yStart: .value("Min", \.floor), yEnd: .value("Saldo", \.euros))
-            .foregroundStyle(onBand ? bandAreaFill : Theme.chartAreaFill)
+            .foregroundStyle(Theme.chartAreaFill)
             .interpolationMethod(.monotone)
         let line = LinePlot(cur.plotted, x: .value("Tag", \.date), y: .value("Saldo", \.euros))
-            .foregroundStyle(onBand ? Color.white.opacity(0.95) : Theme.accent.opacity(0.8))
+            .foregroundStyle(Theme.accent)
             .lineStyle(lineStroke)
             .interpolationMethod(.monotone)
         return AnyChartContent(erasing: ChartContentBuilder.buildBlock(area, line))
@@ -1843,12 +1983,60 @@ struct BalanceChart: View {
                     .foregroundStyle(Theme.tertiary.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
             }
-            Self.balanceSeries(cur, onBand: onBand)
+            Self.balanceSeries(cur)
+            if !cur.ahead.isEmpty {
+                // the forecast: a light area and a dashed line from today on, the lowest day marked
+                // the band: where the balance will likely be (wider further out)
+                ForEach(Array((showsBand ? cur.band : []).enumerated()), id: \.offset) { _, b in
+                    AreaMark(x: .value("Tag", b.date), yStart: .value("Von", b.low), yEnd: .value("Bis", b.high),
+                             series: .value("Art", "Spanne"))
+                        .foregroundStyle(Theme.accent.opacity(0.12))
+                        .interpolationMethod(.linear)
+                }
+                ForEach(Array(cur.ahead.enumerated()), id: \.offset) { _, p in
+                    LineMark(x: .value("Tag", p.date), y: .value("Erwartet", p.euros), series: .value("Art", "Prognose"))
+                        .foregroundStyle(Theme.accent)
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .interpolationMethod(.linear)
+                }
+                if let first = cur.ahead.first {
+                    RuleMark(x: .value("Heute", first.date))
+                        .foregroundStyle(Theme.tertiary.opacity(0.5))
+                        .annotation(position: .top, alignment: .leading, spacing: 0, // right of the line: the day's readout stands left of it
+                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                            Text("Heute").appFont(.caption2, weight: .semibold).foregroundStyle(Theme.accent).fixedSize()
+                        }
+                }
+                ForEach(Array(cur.aheadMonths.enumerated()), id: \.offset) { _, m in
+                    RuleMark(x: .value("Monat", m.date))
+                        .foregroundStyle(Theme.tertiary.opacity(0.25))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                        .annotation(position: .bottom, alignment: .leading, spacing: 4,
+                                    overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                            Text(verbatim: m.label).appFont(.caption2).foregroundStyle(Theme.tertiary).fixedSize()
+                        }
+                }
+                if showsLowest, let low = cur.ahead.min(by: { $0.euros < $1.euros }) {
+                    PointMark(x: .value("Tag", low.date), y: .value("Erwartet", low.euros))
+                        .foregroundStyle(Self.lowestColor)
+                        .symbolSize(40)
+                        #if os(iOS)
+                        .annotation(position: .bottom, spacing: 2,
+                                    overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) {
+                            Text("tiefster Stand \(Money.format(Int64(low.euros * 100)))")
+                                .appFont(.caption2, monospacedDigit: true).foregroundStyle(Theme.warning).fixedSize()
+                                .sensitive(.amounts)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Theme.card.opacity(0.85), in: RoundedRectangle(cornerRadius: 4))
+                        }
+                        #endif
+                }
+            }
         }
         .chartXScale(domain: cur.xDomain)
         .chartYScale(domain: yDomain)
         .chartYAxis { yAxis(min: cur.low, max: cur.high, domain: yDomain) }
-        .chartXAxis { xAxis(span: xSpan) }
+        .chartXAxis { xAxis(span: xSpan, until: cur.compressed ? cur.today : nil) }
         .chartOverlay { proxy in
             GeometryReader { geo in
                 selectedLineMarker(in: pts, proxy: proxy, geo: geo)
@@ -1870,6 +2058,29 @@ struct BalanceChart: View {
                         else { return }
                         emitSelection(start: nearest.date, last: nearest.date)
                     }
+                // grip on the „Heute“ line: drag it right to give the forecast less room (all its days stay)
+                if let onForecastShare, let today = cur.today, let plot = proxy.plotFrame,
+                   let x = proxy.position(forX: today) {
+                    let frame = geo[plot]
+                    Capsule().fill(Theme.accent.opacity(0.75))
+                        .frame(width: 4, height: 22)
+                        .frame(width: 14, height: frame.height)
+                        .contentShape(Rectangle())
+                        .position(x: frame.minX + x, y: frame.midY)
+                        #if os(macOS)
+                        .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+                        #endif
+                        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .local)
+                            .onChanged { v in
+                                let share = 1 - Double((v.location.x - frame.minX) / max(frame.width, 1))
+                                liveShare = min(max(share, 0.1), 0.75)
+                            }
+                            .onEnded { _ in
+                                if let liveShare { onForecastShare(liveShare) }
+                                liveShare = nil
+                            })
+                        .help("Ziehen: Prognose schmaler oder breiter (alle Tage bleiben)")
+                }
             }
         }
     }
@@ -1895,10 +2106,9 @@ struct BalanceChart: View {
         Chart {
             ForEach(bars) { b in
                 BarMark(x: .value(xLabel, b.start, unit: unit), y: .value("Ø Saldo", b.euros),
-                        width: onBand ? .ratio(Self.bandBarRatio) : .automatic)
+                        width: .ratio(Self.barRatio))
                     .foregroundStyle(b.averageCents < 0 ? Theme.outflow : ink)
-                    .opacity(onBand ? 1 : 0.85)
-                    .cornerRadius(1.5)
+                    .cornerRadius(2.5)
             }
             // Plain date (no unit): the rule sits on the boundary between December and January.
             ForEach(years, id: \.self) { y in
@@ -2001,8 +2211,16 @@ struct BalanceChart: View {
         }
     }
 
-    /// Share of its day/month a bar takes on the header band.
-    private static let bandBarRatio = 0.7
+    /// Mac: the amount stands beside the chart (header, start page), the point only marks the day.
+    private static var lowestColor: Color {
+        #if os(macOS)
+        Theme.accent
+        #else
+        Theme.warning
+        #endif
+    }
+    /// Share of its day/month a bar takes: broad bars, small gaps.
+    private static let barRatio = 0.84
 
     private func followedBar(in bars: [BalanceBucket], unit: BalanceBarUnit) -> BalanceBucket? {
         guard let day = model.scrollFocusDay, let date = DateText.date(day) else { return nil }
@@ -2108,8 +2326,9 @@ struct BalanceChart: View {
     }
 
     /// `centered`: bar mode puts a year/month label under the middle of its bar, not its start.
-    @AxisContentBuilder private func xAxis(span: Double, centered: Bool = false) -> some AxisContent {
-        let count = labelStride(span: span)
+    /// `until`: labels after it are left out (a squeezed forecast labels its months itself).
+    @AxisContentBuilder private func xAxis(span: Double, centered: Bool = false, until: Date? = nil) -> some AxisContent {
+        let count = Self.xAxisStride(span: span, width: chartWidth.value, textScale: textScale)
         if span > 400 {
             AxisMarks(values: .stride(by: .year, count: count)) { v in
                 // centred = midway to the next label: only right if that is the next year
@@ -2120,15 +2339,15 @@ struct BalanceChart: View {
             }
         } else if span < 62 {
             AxisMarks(values: .stride(by: .day, count: count)) { v in
-                AxisValueLabel(collisionResolution: axisCollisionResolution) {
-                    Self.axisDate(v, .dateTime.day().month(.abbreviated))
+                AxisValueLabel {
+                    if let until, let d = v.as(Date.self), d > until { EmptyView() } else { Self.axisDate(v, .dateTime.day().month(.abbreviated)) }
                 }
                     .foregroundStyle(BandText.tertiary)
             }
         } else {
             AxisMarks(values: .stride(by: .month, count: count)) { v in
-                AxisValueLabel(centered: centered && count == 1, collisionResolution: axisCollisionResolution) {
-                    Self.axisDate(v, .dateTime.month(.abbreviated))
+                AxisValueLabel(centered: centered && count == 1) {
+                    if let until, let d = v.as(Date.self), d > until { EmptyView() } else { Self.axisDate(v, .dateTime.month(.abbreviated)) }
                 }
                     .foregroundStyle(BandText.tertiary)
             }
@@ -2359,6 +2578,92 @@ struct AmountFilterForm: View {
             Text(verbatim: Money.symbol(model.balanceCurrency)).fixedSize()
         }
         .fixedSize()
+    }
+}
+
+#if os(macOS)
+/// The header chart's controls in the toolbar (shown, line, bars, pie; bar width), next to the tabs.
+struct ChartToolbarControl: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        // list or table; the chart's own controls sit below the chart
+        BookingListStylePicker()
+        .fixedSize()
+        .disabled(model.mainPage != .list || model.presentation != .bookings)
+    }
+}
+#endif
+
+/// „Prognose“ of the header chart: the expected balance as a dashed line with a band, its reach,
+/// and what it is built from.
+struct ForecastToggle: View {
+    @AppStorage(ForecastData.headerKey) private var showForecast = true
+    @AppStorage(ForecastData.horizonKey) private var days = ForecastData.horizon
+    /// The everyday spending per day of the last load, for the explanation in the menu.
+    @MainActor static var lastDaily: Int64 = 0
+
+    var body: some View {
+        Toggle("Prognose anzeigen", isOn: $showForecast)
+        Picker("Reichweite", selection: $days) {
+            ForEach(ForecastData.horizons, id: \.self) { Text("\($0) Tage").tag($0) }
+        }
+        .disabled(!showForecast)
+        Text("Feste Zahlungen plus Alltagsausgaben Ø \(Money.format(abs(Self.lastDaily))) pro Tag (letzte 90 Tage)")
+            .sensitive(.amounts)
+    }
+}
+
+/// Below the balance chart: what it shows (forecast, its band, the lowest day, the reach) and,
+/// once the forecast was squeezed, the way back to its true width.
+struct ChartShowOptions: View {
+    @AppStorage(ForecastData.headerKey) private var showForecast = true
+    @AppStorage(ForecastData.bandKey) private var showBand = true
+    @AppStorage(ForecastData.lowestKey) private var showLowest = true
+    @AppStorage(ForecastData.horizonKey) private var days = ForecastData.horizon
+    @AppStorage(ForecastData.shareKey) private var share = 0.0
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Anzeigen:").foregroundStyle(Theme.tertiary)
+            chip(String(localized: "Prognose"), $showForecast)
+            if showForecast {
+                chip(String(localized: "Spanne"), $showBand)
+                chip(String(localized: "Tiefster Stand"), $showLowest)
+                Menu {
+                    Picker("Reichweite", selection: $days) {
+                        ForEach(ForecastData.horizons, id: \.self) { Text("\($0) Tage").tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Text("\(days) Tage").foregroundStyle(Theme.secondary)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Reichweite der Prognose")
+                if share > 0 {
+                    Button("Breite zurücksetzen") { share = 0 }.macLinkButton()
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .appFont(.caption)
+    }
+
+    private func chip(_ title: String, _ on: Binding<Bool>) -> some View {
+        Button { on.wrappedValue.toggle() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: on.wrappedValue ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 10))
+                    .foregroundStyle(on.wrappedValue ? Theme.accent : Theme.tertiary)
+                Text(title).foregroundStyle(on.wrappedValue ? Theme.text : Theme.secondary)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(on.wrappedValue ? Theme.accent.opacity(0.1) : Color.clear))
+            .overlay(Capsule().strokeBorder(Theme.border))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
     }
 }
 

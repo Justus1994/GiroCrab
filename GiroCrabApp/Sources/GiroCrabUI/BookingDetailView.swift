@@ -21,11 +21,13 @@ struct InspectorView: View {
         // The bar sits above the scroll view instead of in a `safeAreaInset` or as its first row:
         // there it got no clicks, and clicks below it landed a row too low (macOS 27, #448, #492).
         VStack(spacing: 0) {
+            #if os(iOS)
             if showsBookingCards {
                 InspectorLayoutBar(editing: $editingLayout, canReset: !layout.isStandard) {
                     updateLayout { $0 = .standard }
                 }
             }
+            #endif
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -40,6 +42,9 @@ struct InspectorView: View {
                             if model.isMultiSelection {
                                 MultiSelectionCard()
                             } else if let booking = model.selectedBooking {
+                                #if os(macOS)
+                                MacBookingInspector(booking: booking)
+                                #else
                                 if editingLayout {
                                     InspectorLayoutEditor(booking: booking, layout: layout, update: updateLayout)
                                 } else {
@@ -49,13 +54,9 @@ struct InspectorView: View {
                                             proxy.scrollTo(InspectorSection.note.id)
                                         }
                                         .id(section.id)
-                                        #if os(macOS)
-                                        if layout.isStandard && section == .categories {
-                                            MerchantHistoryCard(booking: booking, presentation: .details)
-                                        }
-                                        #endif
                                     }
                                 }
+                                #endif
                             } else {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Label("Keine Buchung ausgewählt", systemImage: "doc.text.magnifyingglass")
@@ -88,6 +89,13 @@ struct InspectorView: View {
                     if editing { revealedNoteBookingID = nil }
                 }
             }
+            #if os(macOS)
+            // always in reach at the bottom, whatever is open above
+            if showsBookingCards, let booking = model.selectedBooking {
+                Divider()
+                NoteCard(booking: booking, scrollToNote: {})
+            }
+            #endif
         }
         .background(Theme.inspectorBackground)
     }
@@ -132,6 +140,45 @@ struct ReceiptCard: View {
     @State private var editing = false
     @State private var draftName = ""
     @State private var draftPurpose = ""
+    #if os(macOS)
+    @State private var showsWholePurpose = false
+    @State private var editsLogo = false
+    @AppStorage(PrivacyMode.enabledKey) private var privacyMode = false
+    private static let reservesPurpose = true
+
+    /// What is rarely needed, beside the name.
+    private var moreMenu: some View {
+        Menu {
+            Button("Text bearbeiten …") { startEditing() }
+            if model.merchantRecognitionEnabled { Button("Logo ändern …") { editsLogo = true } }
+            RefundLinkMenu(model: model, booking: booking)
+            Divider()
+            Button("Tags verwalten …") { model.showTagManager = true }
+        } label: {
+            Image(systemName: "ellipsis").foregroundStyle(Theme.secondary).frame(width: 24, height: 20).contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("Weitere Aktionen")
+        .background { Color.clear.capturablePopover(isPresented: $editing) { textEditor } }
+        .background {
+            Color.clear.capturablePopover(isPresented: $editsLogo) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Domain für das Logo").appFont(.headline)
+                    MerchantDomainRow(merchant: booking.merchant)
+                }
+                .padding(14).frame(width: 320 * textScale, alignment: .leading)
+            }
+        }
+    }
+    #else
+    private static let reservesPurpose = false
+    #endif
+
+    private func startEditing() {
+        draftName = booking.counterparty
+        draftPurpose = booking.purpose
+        editing = true
+    }
 
     /// Name des eigenen Kontos hinter der Gegenkonto-IBAN (#2211) — nur der Grund `OwnAccount`
     /// nennt es; alle anderen Sätze brauchen keinen Kontonamen.
@@ -176,8 +223,15 @@ struct ReceiptCard: View {
                             .foregroundStyle(Theme.text)
                             .textSelection(.enabled)
                         Spacer(minLength: 0)
+                        #if os(macOS)
+                        moreMenu
+                        #else
                         editTextButton
+                        #endif
                     }
+                    #if os(macOS)
+                    Text(booking.paymentMethod).appFont(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
+                    #else
                     Text("\(booking.accountName) · \(booking.paymentMethod)")
                         .sensitive()
                         .appFont(.caption).foregroundStyle(Theme.secondary)
@@ -191,6 +245,7 @@ struct ReceiptCard: View {
                     if model.merchantRecognitionEnabled {
                         MerchantDomainRow(merchant: booking.merchant)
                     }
+                    #endif
                 }
             }
             Text(Money.signed(booking.amountCents, currency: booking.currency))
@@ -198,14 +253,19 @@ struct ReceiptCard: View {
                 // follows the text size like the rest of the card (#343, UI-Audit INS-1)
                 .appFont(.largeTitle, weight: .semibold, design: .rounded, monospacedDigit: true)
                 .foregroundStyle(Money.ink(booking.amountCents))
+            #if os(macOS)
+            (Text(DateText.long(booking.bookingDate)) + Text(verbatim: " · ") + Text(booking.accountName))
+                .sensitive()
+                .appFont(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
+            #else
+            // the date already heads the booking's day in the list; here only the kind of flow
             HStack(spacing: 6) {
-                Image(systemName: "calendar").foregroundStyle(Theme.tertiary)
-                Text(DateText.long(booking.bookingDate))
-                Spacer()
                 FlowBadge(flow: booking.flow, split: booking.splitCount > 0)
+                Spacer()
             }
             .appFont(.caption)
             .foregroundStyle(Theme.secondary)
+            #endif
             if booking.flow == .transfer, booking.splitCount == 0,
                // #2211: den Grund nennt der Kern - die App leitet ihn nicht mehr aus IBAN, Kategorie
                // und Buchungstext ab (das tat sie bis hierher und erklärte die Buchung damit anders
@@ -238,13 +298,27 @@ struct ReceiptCard: View {
                         }
                     }
                 }
-            } else if !booking.cleanPurpose.isEmpty {
+            } else if !booking.cleanPurpose.isEmpty || Self.reservesPurpose {
+                #if os(macOS)
+                // two lines are always there, so the rows below keep their place; a click shows a longer text whole
+                Text(booking.cleanPurpose.isEmpty ? "–" : booking.cleanPurpose)
+                    .sensitive()
+                    .appFont(.callout)
+                    .foregroundStyle(booking.cleanPurpose.isEmpty ? Theme.tertiary : Theme.text)
+                    .lineLimit(showsWholePurpose ? 40 : 2, reservesSpace: !showsWholePurpose)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { showsWholePurpose.toggle() }
+                    .contextMenu { Button("Verwendungszweck kopieren") { copyToPasteboard(booking.cleanPurpose) }.disabled(privacyMode) }
+                    .onChange(of: booking.id) { showsWholePurpose = false }
+                #else
                 Text(booking.cleanPurpose)
                     .sensitive()
                     .appFont(.callout)
                     .foregroundStyle(Theme.text)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                #endif
             }
             if let source = model.amazonRefundSource(booking) {
                 // refund: jump to the order it belongs to (same order code)
@@ -277,11 +351,7 @@ struct ReceiptCard: View {
     }
 
     private var editTextButton: some View {
-        Button {
-            draftName = booking.counterparty
-            draftPurpose = booking.purpose
-            editing = true
-        } label: {
+        Button { startEditing() } label: {
             Label("Text bearbeiten …", systemImage: "pencil")
                 .labelStyle(.iconOnly)
                 #if os(iOS)
@@ -292,7 +362,10 @@ struct ReceiptCard: View {
         .buttonStyle(.borderless)
         .appFont(.body)
         .help("Gegenpartei und Verwendungszweck korrigieren")
-        .capturablePopover(isPresented: $editing) {
+        .capturablePopover(isPresented: $editing) { textEditor }
+    }
+
+    private var textEditor: some View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Gegenpartei").appFont(.caption).foregroundStyle(Theme.secondary)
                 TextField("Gegenpartei", text: $draftName).textFieldStyle(.roundedBorder)
@@ -311,7 +384,6 @@ struct ReceiptCard: View {
                 }
             }
             .padding(14).frame(width: 340 * textScale)
-        }
     }
 }
 
@@ -339,11 +411,16 @@ struct NoteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            #if os(macOS)
+            Text("Notiz").appFont(.callout).foregroundStyle(Theme.secondary)
+            #else
             Text("Notiz").paneCaption()
+            #endif
             TextEditor(text: $draft)
                 .id(editorID)
                 .appFont(.callout)
-                .frame(minHeight: 54 * textScale, maxHeight: 120 * textScale)
+                // one line while empty: room only once a note is being written
+                .frame(minHeight: Self.emptyHeight(draft.isEmpty && !focused) * textScale, maxHeight: Self.maxHeight * textScale)
                 .sensitive()
                 .scrollContentBackground(.hidden)
                 .background(Theme.systemSurface)
@@ -387,6 +464,22 @@ struct NoteCard: View {
             if !focused, draftBooking?.id == booking.id { start(booking) }
         }
         .onChange(of: model.pendingNoteFocus) { _, _ in claimFocus() }
+    }
+
+    /// Mac: the note has its fixed place at the bottom; nothing above it moves from booking to booking.
+    private static func emptyHeight(_ empty: Bool) -> CGFloat {
+        #if os(macOS)
+        54
+        #else
+        empty ? 22 : 54
+        #endif
+    }
+    private static var maxHeight: CGFloat {
+        #if os(macOS)
+        54
+        #else
+        120
+        #endif
     }
 
     private func start(_ b: Booking) {
@@ -519,6 +612,7 @@ struct MerchantDomainRow: View {
 struct SalaryCard: View {
     @Environment(AppModel.self) private var model
     let booking: Booking
+    var showsTitle = true
 
     private enum Choice: Hashable { case auto, yes, no }
 
@@ -532,9 +626,11 @@ struct SalaryCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Gehalt / Rente")
-                .appFont(.subheadline, weight: .semibold)
-                .foregroundStyle(booking.isSalary ? Theme.inflow : Theme.text)
+            if showsTitle {
+                Text("Gehalt / Rente")
+                    .appFont(.subheadline, weight: .semibold)
+                    .foregroundStyle(booking.isSalary ? Theme.inflow : Theme.text)
+            }
             Picker("Gehalt / Rente", selection: Binding(
                 get: { choice },
                 set: { new in
@@ -735,6 +831,9 @@ struct CategoryGridCard: View {
     let booking: Booking
     /// Opened categories from the top level down; nil = the booking's branch.
     @State private var openPath: [Int64]?
+    /// The grid of tiles is folded to one line once a booking has a category (calmer inspector);
+    /// a click on the line opens it. Bookings without a category always show it.
+    @AppStorage("inspector.categoryGridOpen") private var gridOpen = false
     /// Live filter over the whole tree; non-empty shows the matches flat.
     @State private var query = ""
     /// A hidden receipt card would take „Geprüft“ and the actions with it: they come here then.
@@ -793,15 +892,29 @@ struct CategoryGridCard: View {
     var body: some View {
         let path = openPath ?? currentPath
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Kategorie").paneCaption()
-                Spacer()
-                // the list's shortcut for this picker
-                Text("Taste C").appFont(.caption2, design: .monospaced).foregroundStyle(Theme.tertiary)
+            let showsGrid = gridOpen || booking.categoryId == nil
+            Button { gridOpen.toggle() } label: {
+                HStack {
+                    Text("Kategorie").paneCaption()
+                    Spacer()
+                    Text(booking.categoryPath.isEmpty ? model.uncategorizedLabel : booking.categoryPath)
+                        .appFont(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                        .sensitive(.labels)
+                    // always there (hidden without a category): the header keeps its height from booking to booking
+                    Image(systemName: showsGrid ? "chevron.up" : "chevron.down")
+                        .appFont(.caption2, weight: .semibold).foregroundStyle(Theme.tertiary)
+                        .opacity(booking.categoryId == nil ? 0 : 1)
+                        .accessibilityHidden(booking.categoryId == nil)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(booking.categoryId == nil)
+            .help(showsGrid ? "Kategorien einklappen" : "Kategorie ändern")
             #if !os(macOS)
             suggestionBox
             #endif
+            if showsGrid {
             PillSearchField(placeholder: "Kategorie filtern …", text: $query)
                 .sensitive(.labels)
             if !query.isEmpty {
@@ -832,6 +945,7 @@ struct CategoryGridCard: View {
                         }
                     }
                 }
+            }
             }
             }
             #if os(macOS)
@@ -976,6 +1090,8 @@ struct CategoryChip: View {
 /// SEPA & raw bank data, collapsed by default.
 struct RawDataCard: View {
     let booking: Booking
+    /// Below a row that already carries the title and opens it.
+    var embedded = false
     @State private var expanded = false
 
     private func sepa(_ key: String) -> String? {
@@ -988,7 +1104,7 @@ struct RawDataCard: View {
         // A plain button header instead of `DisclosureGroup`: inside the macOS
         // `.inspector` the group's chevron-only hit target did not expand (#320).
         VStack(alignment: .leading, spacing: 0) {
-            Button {
+            if !embedded { Button {
                 expanded.toggle()
             } label: {
                 HStack(spacing: 6) {
@@ -1002,9 +1118,12 @@ struct RawDataCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(.isButton)
-            if expanded {
+            .accessibilityAddTraits(.isButton) }
+            if expanded || embedded {
                 VStack(alignment: .leading, spacing: 8) {
+                    if !booking.merchant.isin.isEmpty { row("ISIN", booking.merchant.isin, hides: .labels) }
+                    if !booking.merchant.wkn.isEmpty { row("WKN", booking.merchant.wkn, hides: .labels) }
+                    if !booking.merchant.assetClass.isEmpty { row("Anlage", booking.merchant.assetClass, hides: .labels) }
                     row("Verwendungszweck (roh)", booking.purpose.isEmpty ? "–" : booking.purpose)
                     if !booking.bookingText.isEmpty { row("Buchungstext", booking.bookingText) }
                     if let ref = AmazonOrderRef.parse(purpose: booking.purpose, merchantDomain: booking.merchantDomain, bookingText: booking.bookingText) {
@@ -1023,8 +1142,8 @@ struct RawDataCard: View {
                         }
                     }
                     if let e = sepa("EREF") { row("EREF (Ende-zu-Ende-Referenz)", e) }
-                    if let m = sepa("MREF") { row("MREF (Mandatsreferenz)", m) }
-                    if let c = sepa("CRED") { row("Gläubiger-ID", c) }
+                    if let m = sepa("MREF") { row("Mandatsreferenz (Erlaubnis zum Abbuchen)", m) }
+                    if let c = sepa("CRED") { row("Gläubiger-ID (Kennung des Empfängers)", c) }
                     if !booking.purposeCode.isEmpty { row("Purpose-Code", booking.purposeCode, hides: []) }
                     if !booking.gvc.isEmpty { row("Geschäftsvorfallcode", booking.gvc, hides: []) }
                     if !booking.counterpartyIban.isEmpty { row("IBAN Gegenkonto", formatIBAN(booking.counterpartyIban)) }
@@ -1032,10 +1151,10 @@ struct RawDataCard: View {
                     if !booking.valueDate.isEmpty { row("Wertstellung", DateText.medium(booking.valueDate), hides: []) }
                     row("Konto", booking.accountName)
                 }
-                .padding(.top, 8)
+                .padding(.top, embedded ? 0 : 8)
             }
         }
-        .flatSection()
+        .flatSection(vertical: embedded ? 4 : ViewLayout.sectionPadding)
     }
 
     /// `hides`: what the bug report screenshot covers (#301); raw data is personal.
@@ -1198,3 +1317,4 @@ struct ReceiptControls: View {
         }
     }
 }
+

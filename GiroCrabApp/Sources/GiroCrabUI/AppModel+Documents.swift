@@ -396,6 +396,7 @@ extension AppModel {
         Task {
             var linked: [String] = []
             var unmatched = 0
+            var cashBooked: [String] = []
             var failure: Error?
             for url in urls {
                 let ok = url.startAccessingSecurityScopedResource()
@@ -407,6 +408,9 @@ extension AppModel {
                     // Parses the PDF and scores every booking: too slow for the main thread.
                     if let hit = try await pin.run({ try $0.autoMatchDocumentForAccount(fileName: fileName, bytes: data, textHint: text, accountId: account) }) {
                         linked.append(hit)
+                    } else if let booked = await bookCashReceipt(fileName: fileName, text: text, pin: pin) {
+                        // no bank booking: paid in cash (Einstellungen › Dokumente › Kassenzettel)
+                        cashBooked.append(booked)
                     } else {
                         unmatched += 1
                     }
@@ -418,13 +422,15 @@ extension AppModel {
             if let failure {
                 showError(String(localized: "Beleg konnte nicht zugeordnet werden"), describe(failure))
             }
-            if !linked.isEmpty {
+            if !cashBooked.isEmpty {
+                showToast(cashBooked.joined(separator: "\n"), hiding: cashBooked)
+            } else if !linked.isEmpty {
                 showToast(String(localized: "Beleg zugeordnet: \(linked.joined(separator: ", "))"), hiding: linked)
             } else if unmatched > 0 {
                 if let name = account.flatMap({ accountsByID[$0]?.name }) {
                     showToast(String(localized: "Kein passender Umsatz gefunden – beim Konto „\(name)“ abgelegt"), hiding: [name])
                 } else {
-                    showToast(String(localized: "Kein passender Umsatz gefunden – in „Belege & Postbox“ abgelegt"))
+                    showToast(String(localized: "Kein passender Umsatz gefunden – unter „Belege“ abgelegt"))
                 }
             }
             documentsChanged()

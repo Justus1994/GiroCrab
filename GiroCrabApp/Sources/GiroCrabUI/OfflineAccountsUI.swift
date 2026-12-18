@@ -322,8 +322,9 @@ struct ManualBookingSheet: View {
                     .disabled(amountCents == nil)
             }
         }
-        .padding(22)
-        .macFrame(width: 460)
+        .textFieldStyle(.roundedBorder)
+        .padding(.horizontal, 36).padding(.vertical, 28)
+        .macFrame(width: 680)
         .onAppear(perform: load)
         .onChange(of: isLoan) { _, loan in
             if isNew { flow = loan ? .in : .out }

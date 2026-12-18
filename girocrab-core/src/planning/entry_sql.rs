@@ -37,12 +37,15 @@ pub(crate) fn part_amount(part: &str, scope: Option<&str>) -> String {
     )
 }
 
-/// Condition "booking `t` belongs to the categories `cat_match`" (e.g. `= ?3`, `IS NULL`):
+/// Condition "booking `t` belongs to the categories `cat_match`", a condition on the column
+/// `{col}` (e.g. `{col} = ?3`, `{col} IS NULL`):
 /// an unsplit booking by its own category, a split booking only by the categories of its parts.
 pub(crate) fn category_match(cat_match: &str) -> String {
+    let own = cat_match.replace("{col}", "t.category_id");
+    let part = cat_match.replace("{col}", "sp.category_id");
     format!(
-        "((t.category_id {cat_match} AND NOT {}) \
-         OR EXISTS (SELECT 1 FROM transaction_splits sp WHERE sp.transaction_id = t.id AND sp.category_id {cat_match}))",
+        "(({own} AND NOT {}) \
+         OR EXISTS (SELECT 1 FROM transaction_splits sp WHERE sp.transaction_id = t.id AND {part}))",
         is_split("t")
     )
 }

@@ -94,7 +94,7 @@ struct MerchantSignet: View {
         .frame(width: size, height: size)
         .overlay(alignment: .topTrailing) {
             if showNewDot {
-                Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                Circle().fill(Theme.newDot).frame(width: 8, height: 8)
                     .overlay(Circle().stroke(Theme.card, lineWidth: 1.5))
                     .offset(x: 2, y: -2)
             }

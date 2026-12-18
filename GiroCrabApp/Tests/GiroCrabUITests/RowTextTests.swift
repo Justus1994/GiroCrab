@@ -32,33 +32,14 @@ final class RowTextTests: XCTestCase {
         }
     }
 
-    /// The row sits on an opaque fill: the colour the row really draws (resolved from `RowText`), mixed
-    /// with that fill, must reach AA on both styles, light and dark.
-    func testSelectedSecondaryReachesAAOnTheSelectionFill() throws {
-        let foreground = try Self.srgb(resolved(RowText.secondary, selected: true))
-        for style in AppSurfaceStyle.allCases {
-            let fill = Theme.surfaces(style).rowSelection
-            for hex in [fill.light, fill.dark] {
-                let mixed = Self.mix(foreground, over: hex)
-                XCTAssertGreaterThanOrEqual(ReadableColor.contrast(mixed, hex), 4.5, "\(style) \(hex)")
+    /// The soft selection keeps the row's own colours: they must reach AA on every accent, light and dark.
+    func testRowTextReachesAAOnTheSelection() {
+        for accent in DesignAccent.allCases {
+            let fill = accent.selection
+            for spec in [Theme.textSpec, Theme.secondarySpec] {
+                XCTAssertGreaterThanOrEqual(ReadableColor.contrast(spec.light, fill.light), 4.5, "\(accent) light")
+                XCTAssertGreaterThanOrEqual(ReadableColor.contrast(spec.dark, fill.dark), 4.5, "\(accent) dark")
             }
         }
-    }
-
-    /// Red, green, blue and alpha (0…1) of a colour in sRGB.
-    private static func srgb(_ color: Color) throws -> [Double] {
-        let resolved = color.resolve(in: EnvironmentValues()).cgColor
-        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        let converted = try XCTUnwrap(resolved.converted(to: space, intent: .defaultIntent, options: nil))
-        return try XCTUnwrap(converted.components).map(Double.init)
-    }
-
-    private static func mix(_ foreground: [Double], over hex: String) -> String {
-        let digits = hex.replacingOccurrences(of: "#", with: "")
-        let value = UInt32(digits, radix: 16) ?? 0
-        let background = [16, 8, 0].map { Double((value >> UInt32($0)) & 0xFF) / 255 }
-        let alpha = foreground[3]
-        let mixed = (0..<3).map { Int(((alpha * foreground[$0] + (1 - alpha) * background[$0]) * 255).rounded()) }
-        return String(format: "#%02X%02X%02X", mixed[0], mixed[1], mixed[2])
     }
 }

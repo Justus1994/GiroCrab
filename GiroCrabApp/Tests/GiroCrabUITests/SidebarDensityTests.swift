@@ -67,8 +67,25 @@ final class SidebarValueColumnsTests: XCTestCase {
     }
 
     func testWiderAmountsTriggerStackingAtSameWidth() {
-        XCTAssertFalse(SidebarValueColumns(sidebarWidth: 360, amountWidth: 80, textScale: 1).stacked)
-        XCTAssertTrue(SidebarValueColumns(sidebarWidth: 360, amountWidth: 140, textScale: 1).stacked)
+        XCTAssertFalse(SidebarValueColumns(sidebarWidth: 300, amountWidth: 80, textScale: 1).stacked)
+        XCTAssertTrue(SidebarValueColumns(sidebarWidth: 300, amountWidth: 140, textScale: 1).stacked)
     }
 }
 #endif
+
+/// Red sums in the sidebar mean money runs short, not that a loan exists.
+@MainActor
+final class SidebarSumTests: XCTestCase {
+    func testOnlyLoansDoNotTurnASumRed() throws {
+        let model = AppModel(options: LaunchOptions(arguments: ["--demo-seed"], environment: [:]))
+        let loan = try XCTUnwrap(model.allAccounts.first { $0.kind == .loan && $0.balanceCents < 0 })
+        XCTAssertFalse(SidebarSum.isShort(100, accounts: [loan]))
+        XCTAssertFalse(SidebarSum.isShort(loan.balanceCents, accounts: [loan]))
+        XCTAssertFalse(SidebarSum.isShort(loan.balanceCents + 100, accounts: [loan]))
+        // something else is below zero, too
+        XCTAssertTrue(SidebarSum.isShort(loan.balanceCents - 100, accounts: [loan]))
+        XCTAssertTrue(SidebarSum.isShort(-100, accounts: []))
+        // a loan in another currency explains nothing
+        XCTAssertTrue(SidebarSum.isShort(loan.balanceCents, currency: "USD", accounts: [loan]))
+    }
+}

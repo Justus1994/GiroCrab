@@ -23,6 +23,8 @@ final class CategorySumFilterTests: XCTestCase {
         AppDefaults.store.removeObject(forKey: AppModel.pinnedCategoryKeysKey)
         AppDefaults.store.removeObject(forKey: AppModel.categorySumsFollowAccountFilterKey)
         AppDefaults.store.removeObject(forKey: AppModel.categorySetsKey)
+        AppDefaults.store.removeObject(forKey: "period.byCategory")
+        AppDefaults.store.removeObject(forKey: AppModel.lastPeriodKey)
     }
 
     /// The category the narrowing is watched on: in a category view only its own row counts by the shown filters.

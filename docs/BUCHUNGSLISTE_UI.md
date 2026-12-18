@@ -2,31 +2,24 @@
 
 Diese Seite beschreibt die Buchungsliste im Hauptfenster (`BookingStreamView`, `DayHeader`, `DayCardRow`, `BookingRow` in
 `GiroCrabApp/Sources/GiroCrabUI/BookingListView.swift`). Auf macOS stehen **Standard**, **Großzügig** und **Kompakt**
-unter Ansicht › Dichte zur Wahl. Standard bleibt zweizeilig und zeigt die Details im Inspektor. Großzügig zeigt die Details
+unter Einstellungen › Aussehen › Abstände (Weit, Normal, Eng) zur Wahl. Standard bleibt zweizeilig und zeigt die Details im Inspektor. Großzügig zeigt die Details
 unter jeder Buchung. Kompakt klappt die Details für die ausgewählte Buchung auf.
 
 ## Grundprinzip
 
-Die Liste liest sich wie eine Tabelle: Jeder Tag beginnt mit einem grauen Band, die Zeilen darunter wechseln zwischen fast
-weiß und hellgrau, und zwischen den Tagen gibt es keinen Abstand. Links stehen Signet und Buchungstext, rechts der Betrag.
+Die Liste liest sich wie eine Tabelle: Jeder Tag beginnt mit einem grauen Band, die Zeilen darunter stehen auf einer gemeinsamen
+Fläche mit feinen Trennlinien, und zwischen den Tagen gibt es keinen Abstand. Links stehen Signet und Buchungstext, rechts der Betrag.
 
 ## Kopfbereich (macOS)
 
-Der feste Kopf über der Liste (Titel, Kontostand, Saldo-Diagramm, Kennzahlen; `StreamHeaderCard`) liegt auf einem
-farbigen Band (`HeaderBand.swift`, `.headerBand()`). Die Filterzeile darunter ist ein eigener Bereich: eine dezente Tönung in der
-Akzentfarbe (`Theme.accent`, 10 %), unabhängig von der Bandfarbe und bei ein- wie ausgeblendetem Kopfbereich gleich.
-Die Karten Cashflow und Monatsbudgets liegen auf dem neutralen Seitengrund. Trennlinien setzen die Bereiche ab. Die Buchungsliste schließt ohne zusätzliches Leerband direkt an die Analysen an; eine Trennlinie gliedert den Übergang. Kopfbereich und Analysen haben denselben seitlichen Innenabstand von 16 pt.
-Der Scrollbalken behält oben und unten einen kleinen Abstand, damit seine Enden vollständig sichtbar sind (#932).
+Der feste Kopf über der Liste (`StreamHeaderCard`) liegt auf derselben Fläche wie die Liste. Er zeigt Titel, Kontostand, den Stand nach vorgemerkten Buchungen und die Kennzahlen in einer Zeile.
 
 | Element | Verhalten |
 | --- | --- |
-| Farbe | Der Standard folgt dem Farbstil und verwendet auf macOS dieselbe Grundfläche wie Seitenleiste, Buchungszeilen und Inspektor. Das Paletten-Symbol rechts in der Diagramm-Zeile öffnet die Auswahl: Schieferblau, Anthrazit, Petrol, Tannengrün, Aubergine, Hellgrau oder eine eigene Farbe (Einstellung `list.headerBandColor`, leer = Standard). |
-| Schrift | Dunkles Band (relative Leuchtdichte < 0,18): Inhalt in den dunklen Theme-Farben, weiße Schrift. Helles Band: normale Farben, dunkle Schrift. Neben-, Dritt- und grüner Text nehmen auf dem Band die kontrastreichen Theme-Varianten (`BandText`, Umgebung `headerBandTone`); außerhalb des Bands die normalen Farben. |
-| Kontrast | Jede Bandfarbe wird in der Helligkeit (Farbton und Sättigung bleiben) gerade so weit verschoben, dass Text, Neben-, Dritt- und grüner Text mindestens 4,5:1 erreichen (`ReadableColor.bandFill`, Tests in `ReadableColorTests`). Budgetbeträge in Gelb oder Rot erscheinen auf dem Band in der Textfarbe, den Status zeigt der Balken. |
-| Saldo-Diagramm | Auf dunklem Band Linie, Fläche und Balken weiß (`EnvironmentValues.onHeaderBand`), negative Balken rot. Das Wertekästchen ist dunkelgrau (`Theme.bandBarHover`). Auf hellem Band das normale blaue Diagramm. Auf beiden behält der hervorgehobene Balken (unter dem Mauszeiger, sonst der des obersten Tags der Liste) seine Farbe; dabei blendet ein Schleier in der Bandfarbe die übrigen ab (`HeaderBand.chartSurface`), die Diagrammfläche selbst bleibt unsichtbar. Der Wertverlauf der Depot- und Sachwerte-Ansicht liegt auf demselben Band und ist dort ebenso weiß (`DepotValueChart`); die Vermögensansicht hat kein Band. |
-| Dialoge | Sheets und Popovers aus dem Band (Monatsbudget, Betrag, Tags, Farbauswahl …) kehren zur Darstellung außerhalb des Bands zurück (`schemeOutsideHeaderBand` in `ReportDialogContent`). |
-| Menüs | Ausklapp- und Kontextmenüs, die über dem Band geöffnet werden, übernehmen die Darstellung ihres Fensters (`MenuAppearanceFollowsWindow`, Bandfläche aus `HeaderBandFrames`); andere Menüs der App und die Menüleiste bleiben unberührt. |
-| Demo-Hinweis | Liegt als deckende Karte in der normalen Darstellung auf dem Band (`OffBandCard`). |
+| Ansicht | Der Knopf rechts (`HeaderViewButton`) öffnet die Wahl: Verlauf, Monate, Anteile oder Aus, dazu Vorschau, Budgets und Cashflow. |
+| Verlauf | Linie in der Akzentfarbe, die Vorschau gestrichelt. Ein Punkt markiert den tiefsten erwarteten Stand, der Wert steht links neben „Ansicht“. |
+| Anteile | Der Ring wächst mit dem Kopfbereich, die Beschriftung wächst mit (`PieScale`). |
+| Filterzeile | Feste Plätze, damit nichts springt: Zeitraum, Filter, Alle/Ohne Kategorie, Alle/Geprüft/Ungeprüft. Was gesetzt ist, trägt die Signalfarbe. |
 
 ## Tagesüberschrift (`DayHeader`)
 
@@ -34,7 +27,7 @@ Der Scrollbalken behält oben und unten einen kleinen Abstand, damit seine Enden
 | --- | --- |
 | Band | `Theme.dayBand`, oben und unten eine Trennlinie |
 | Links | „Heute, …“ / „Gestern, …“ / Wochentag und Datum, halbfett in `Theme.secondary` |
-| Rechts | „Saldo …“: Kontostand am Ende des Tages (nur mit Ansicht › Saldo anzeigen und einer Kontoauswahl, #577) |
+| Rechts | „Saldo …“: Kontostand am Ende des Tages (nur mit Einstellungen › Buchungen › Saldo in der Buchungsliste anzeigen und einer Kontoauswahl, #577) |
 | Markierter Tag | Der Tag, auf den der Marker im Saldo-Diagramm zeigt: Akzentfarbe statt Grau (#593) |
 
 ## Buchungszeile (`BookingRow`)
@@ -59,8 +52,7 @@ unter dem Händlernamen und die Kategorie im Zeilenkopf. Bei wenig Platz öffnet
 
 | Fall | Hintergrund |
 | --- | --- |
-| Gerade Zeile | `Theme.row` (fast weiß / dunkles Blau) |
-| Ungerade Zeile | `Theme.rowAlternate` (hellgrau / etwas helleres Blau); gezählt wird über die ganze Liste |
+| Zeile | `Theme.row` (weiß / dunkles Graphit) |
 | Vorgemerkt (noch nicht gebucht) | Breite Schrägstreifen (`PendingHatch`, `Theme.pendingStripe`) über der Zeilenfarbe, dazu Uhr-Symbol, gestricheltes Signet und gestrichelter Betragsrahmen |
 | Ausgewählt | `Theme.selection` darüber |
 

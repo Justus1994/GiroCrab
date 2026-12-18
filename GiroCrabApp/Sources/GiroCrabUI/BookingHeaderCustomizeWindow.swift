@@ -35,48 +35,14 @@ struct BookingHeaderCustomizeWindow: View {
                     }
                     .disabled(!showCardAvailability)
                 }
-                Section("Schaltflächen") {
-                    Button {
-                        store.layout.addSeparator()
-                    } label: {
-                        Label("Trennbalken hinzufügen", systemImage: "plus")
-                    }
-                    .buttonStyle(.borderless)
-                    ForEach(store.layout.rows, id: \.self) { row in
-                        HStack {
-                            switch row {
-                            case .item(let item):
-                                Toggle(isOn: visibility(item)) { Text(item.title) }
-                            case .separator:
-                                Label("Trennbalken", systemImage: "line.vertical")
-                                    .foregroundStyle(Theme.secondary)
-                                Button {
-                                    store.layout.removeSeparator(row)
-                                } label: {
-                                    Label("Trennbalken entfernen", systemImage: "trash")
-                                }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                                .help("Trennbalken entfernen")
-                            }
-                            Spacer()
-                            moveButton(row, step: -1, title: "Nach oben", icon: "chevron.up")
-                            moveButton(row, step: 1, title: "Nach unten", icon: "chevron.down")
-                        }
-                    }
-                }
             }
             .appFont(.body)
             .listStyle(.inset)
             .toggleStyle(.checkbox)
-            Text("Das erste eingeblendete Element steht ganz links.")
-                .appFont(.caption)
-                .foregroundStyle(Theme.secondary)
-                .padding(16)
             Divider()
             HStack {
                 Button("Standard wiederherstellen", action: store.restoreDefaults)
-                .disabled(store.layout == BookingHeaderLayout() && !showLastFetch
+                .disabled(!showLastFetch
                     && showBankName && showAccountIdentifier && showAccountHolder && showAccountNote
                     && showCardAvailability && cardPlacement == .trailing)
                 Spacer()
@@ -85,41 +51,10 @@ struct BookingHeaderCustomizeWindow: View {
             }
             .padding(16)
         }
-        .frame(width: 400 * textScale, height: min(680, 535 * textScale + 55))
+        .frame(width: 400 * textScale, height: 290 * textScale + 55)
         .onChange(of: model.isUnlocked, initial: true) {
             if !model.isUnlocked { dismissWindow(id: Self.id) }
         }
     }
-
-    private func visibility(_ item: BookingHeaderLayout.Item) -> Binding<Bool> {
-        Binding(get: { store.layout.isShown(item) }, set: { store.layout.setShown($0, for: item) })
-    }
-
-    private func moveButton(_ row: BookingHeaderLayout.Row, step: Int, title: LocalizedStringKey, icon: String) -> some View {
-        Button { store.layout.move(row, by: step) } label: { Label(title, systemImage: icon) }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .disabled(!store.layout.canMove(row, by: step))
-            .help(Text(title))
-    }
-}
-
-private extension BookingHeaderLayout.Item {
-    var title: LocalizedStringKey {
-        switch self {
-        case .categorySums: "Kategoriesummen"
-        case .period: "Zeitraum"
-        case .filters: "Filter"
-        case .tags: "Tags"
-        case .accounts: "Konten"
-        case .amount: "Betrag"
-        case .uncategorized: "Ohne Kategorie"
-        case .unchecked: "Ungeprüft"
-        case .refreshAccount: "Aktualisieren"
-        case .documents: "Dokumente"
-        case .analytics: "Analyse"
-        }
-    }
-
 }
 #endif

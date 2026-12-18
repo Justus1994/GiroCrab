@@ -104,6 +104,7 @@ func docSymbol(_ doc: DocumentInfo) -> String {
 struct DocumentsCard: View {
     @Environment(AppModel.self) private var model
     let booking: Booking
+    var showsTitle = true
     @State private var selected: Int64?
     @State private var targeted = false
     @State private var exporting = false
@@ -118,11 +119,13 @@ struct DocumentsCard: View {
     var body: some View {
         let docs = model.documents(for: booking)
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Belege & Abrechnungen").paneCaption()
-                Spacer()
-                if !docs.isEmpty {
-                    Text("\(docs.count)").appFont(.caption, monospacedDigit: true).foregroundStyle(Theme.secondary)
+            if showsTitle {
+                HStack {
+                    Text("Belege & Abrechnungen").paneCaption()
+                    Spacer()
+                    if !docs.isEmpty {
+                        Text("\(docs.count)").appFont(.caption, monospacedDigit: true).foregroundStyle(Theme.secondary)
+                    }
                 }
             }
             ForEach(docs) { d in
@@ -224,30 +227,9 @@ struct DocumentsCard: View {
     }
 }
 
-// MARK: - "Belege & Postbox" view (center column)
+// MARK: - „Kontoauszüge & Bankpost“ and „Belege“ view (center column)
 
-struct DocumentsScopePicker: View {
-    var compact = false
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var model = model
-        Picker("Dokumente", selection: $model.documentsScope) {
-            ForEach(DocumentsScope.allCases) { scope in
-                Text(compact && scope == .all ? String(localized: "Alle") : scope.title)
-                    .accessibilityLabel(scope.title).tag(scope)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        #if os(macOS)
-        .fixedSize()
-        #endif
-        .help("Alle Dokumente, eigene Belege oder Bankdokumente anzeigen")
-    }
-}
-
-/// „Belege & Postbox“: documents, not bookings. Layout, filters, read status, export and the rules for
+/// „Kontoauszüge & Bankpost“ (grouped by account) and „Belege“: documents, not bookings. Layout, filters, read status, export and the rules for
 /// changing this view (no booking inspector here, nothing assigned in the view): `docs/BELEGE_UND_POSTBOX_UI.md`.
 struct DocumentsView: View {
     @Environment(\.reportRedaction) private var redaction
@@ -267,6 +249,8 @@ struct DocumentsView: View {
     @State private var targeted = false
     @State private var docsToDelete: [DocumentInfo] = []
     @State private var previewDoc: DocumentInfo?
+    /// The account whose statements window is open.
+    @State private var statementsAccount: Account?
     @AppStorage(PrivacyMode.enabledKey) private var privacyMode = false
 
     /// Privacy mode or a locked vault: no decrypted copy leaves the app (Finder, pasteboard).
@@ -305,11 +289,12 @@ struct DocumentsView: View {
                         .listRowBackground(Theme.canvas)
                         .selectionDisabled()
                     }
-                    ForEach(docs) { d in
-                        DocumentRow(doc: d, account: accountText(d), focusedSelection: selected.contains(d.id) && listHasFocus,
-                                    showsUnlinked: unlinkedOnly)
-                            .tag(d.id)
-                            .contentShape(Rectangle())
+                    if model.documentsScope == .postbox {
+                        ForEach(accountSections(docs)) { section in
+                            Section { rows(section.docs, grouped: true) } header: { sectionHeader(section) }
+                        }
+                    } else {
+                        rows(docs)
                     }
                 }
                 // the clicked row, or the whole selection when the click is inside it
@@ -364,6 +349,12 @@ struct DocumentsView: View {
             }
         }
         .background(Theme.canvas)
+        .capturableSheet(item: $statementsAccount) { AccountDocumentsSheet(account: $0) }
+        // The other sidebar entry keeps this view: its filters start fresh.
+        .onChange(of: model.documentsScope) {
+            selected = []
+            resetFilters(keepingAccount: true)
+        }
         .capturableSheet(item: $previewDoc) { d in
             NavigationStack {
                 Group {
@@ -401,9 +392,8 @@ struct DocumentsView: View {
                     case .success(let urls):
                         guard !urls.isEmpty else { return }
                         // An unmatched upload stays on the chosen account (#1967), else it has
-                        // none. Make it visible even when the dialog was opened from Postbox.
+                        // none. Make it visible.
                         let account = model.documentsAccountFilter
-                        model.documentsScope = .receipts
                         if account == nil || account == AppModel.documentsWithoutAccount {
                             model.documentsAccountFilter = nil
                             model.documentsConnectionFilter = nil
@@ -451,6 +441,61 @@ struct DocumentsView: View {
         }
     }
 
+    private func rows(_ docs: [DocumentInfo], grouped: Bool = false) -> some View {
+        ForEach(docs) { d in
+            DocumentRow(doc: d, account: grouped ? nil : accountText(d), focusedSelection: selected.contains(d.id) && listHasFocus,
+                        showsUnlinked: unlinkedOnly)
+                .tag(d.id)
+                .contentShape(Rectangle())
+        }
+    }
+
+    /// Bank documents by account, in the order of the sidebar; those without an account come last.
+    private func accountSections(_ docs: [DocumentInfo]) -> [DocumentAccountSection] {
+        DocumentAccountSection.group(docs, order: model.accountMenuSections.flatMap(\.accounts).map(\.id), title: accountText)
+    }
+
+    private func sectionHeader(_ section: DocumentAccountSection) -> some View {
+        HStack(spacing: 8) {
+            Text(section.title).appFont(.body, weight: .semibold).foregroundStyle(Theme.text).sensitive()
+            Spacer(minLength: 8)
+            if section.unseen > 0 {
+                Text("\(section.unseen) neu").appFont(.caption).foregroundStyle(Theme.accent)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// „Kontoauszüge abrufen“: an account's window with the fetch, its automatic variant and, where the
+    /// bank offers none, the reason. Regular syncs never fetch statements (extra TAN).
+    private var fetchStatementsMenu: some View {
+        let accounts = model.accountMenuSections.flatMap(\.accounts).filter { !$0.isArchived && $0.connectionId != nil }
+        let ready = accounts.filter(model.canFetchStatements)
+        let others = accounts.filter { a in !ready.contains { $0.id == a.id } }
+        return Menu {
+            ForEach(ready) { a in
+                Button(model.accountLabel(a), systemImage: a.sfSymbol) { statementsAccount = a }
+            }
+            if !others.isEmpty {
+                Menu("Weitere Konten") {
+                    ForEach(others) { a in
+                        Button(model.accountLabel(a), systemImage: a.sfSymbol) { statementsAccount = a }
+                    }
+                }
+            }
+        } label: {
+            Label("Kontoauszüge abrufen", systemImage: "arrow.down.doc")
+        }
+        .fixedSize()
+        .disabled(accounts.isEmpty)
+        .help(accounts.isEmpty ? Text("Kein Konto mit Bankzugang vorhanden") : Text("Konto auswählen und Kontoauszüge von der Bank laden"))
+    }
+
+    /// The main action of the page: fetch statements, or add a receipt.
+    @ViewBuilder private var mainAction: some View {
+        if model.documentsScope == .postbox { fetchStatementsMenu } else { importButton }
+    }
+
     /// Context menu of the clicked document or of the selection. With several documents only delete,
     /// unlink and move to an account work; the rest stays visible but off (#1968).
     @ViewBuilder
@@ -495,13 +540,10 @@ struct DocumentsView: View {
     private func header(_ docs: [DocumentInfo], found: Int, _ choices: TypeAndYearChoices) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.documentsScope.heading).appFont(.title2, weight: .semibold)
+                Text(model.documentsScope.title).appFont(.title2, weight: .semibold)
                 Text(model.documentsScope.description)
                     .appFont(.caption).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            #if os(iOS)
-            DocumentsScopePicker(compact: isCompact)
-            #endif
             VStack(alignment: .leading, spacing: 10) {
                 if isCompact {
                     VStack(alignment: .leading, spacing: 8) {
@@ -522,7 +564,7 @@ struct DocumentsView: View {
                             .labelsHidden()
                         }
                         unseenToggle
-                        unlinkedToggle
+                        if model.documentsScope == .receipts { unlinkedToggle }
                     }
                 } else {
                     filterRows(choices)
@@ -531,20 +573,20 @@ struct DocumentsView: View {
                 if isCompact {
                     // iPhone: only the main action in the row, the export goes into the menu
                     HStack(spacing: 8) {
-                        importButton
+                        mainAction
                         Spacer(minLength: 12)
                         moreMenu(docs, withExport: true)
                     }
                 } else {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
-                            importButton
+                            mainAction
                             Spacer(minLength: 12)
                             exportButton(docs)
                             moreMenu(docs)
                         }
                         VStack(alignment: .leading, spacing: 8) {
-                            importButton
+                            mainAction
                             HStack(spacing: 8) {
                                 exportButton(docs)
                                 moreMenu(docs)
@@ -561,7 +603,11 @@ struct DocumentsView: View {
 
     @ViewBuilder private var emptyState: some View {
         if !isFiltered {
-            ContentUnavailableView("Keine Belege", systemImage: "doc.on.doc", description: Text("Belege kommen beim Abruf (Trade Republic, comdirect-Postbox, FinTS-Kontoauszug) oder per Drag & Drop."))
+            if model.documentsScope == .postbox {
+                ContentUnavailableView("Keine Kontoauszüge", systemImage: "doc.text", description: Text("Mit „Kontoauszüge abrufen“ lädt GiroCrab sie von der Bank, wenn sie das anbietet. Andere Bankpost kommt beim normalen Abruf."))
+            } else {
+                ContentUnavailableView("Keine Belege", systemImage: "paperclip", description: Text("Rechnung, Kassenbon oder Foto hierher ziehen: GiroCrab sucht den passenden Umsatz."))
+            }
         } else {
             ContentUnavailableView {
                 Label("Keine passenden Dokumente", systemImage: "doc.on.doc")
@@ -598,14 +644,17 @@ struct DocumentsView: View {
 
     /// Any filter, scope or search narrows the list.
     private var isFiltered: Bool {
-        model.documentsAccountFilter != nil || model.documentsConnectionFilter != nil || model.documentsScope != .all || !search.isEmpty
+        model.documentsAccountFilter != nil || model.documentsConnectionFilter != nil || !search.isEmpty
             || unlinkedOnly || unseenOnly || typeFilter != nil || yearFilter != nil
     }
 
-    private func showAllDocuments() {
-        model.documentsScope = .all
-        model.documentsAccountFilter = nil
-        model.documentsConnectionFilter = nil
+    private func showAllDocuments() { resetFilters() }
+
+    private func resetFilters(keepingAccount: Bool = false) {
+        if !keepingAccount {
+            model.documentsAccountFilter = nil
+            model.documentsConnectionFilter = nil
+        }
         unlinkedOnly = false
         unseenOnly = false
         typeFilter = nil
@@ -614,7 +663,7 @@ struct DocumentsView: View {
     }
 
     private func startExport(_ docs: [DocumentInfo]) {
-        exportIDs = isFiltered ? docs.map(\.id) : nil
+        exportIDs = docs.map(\.id) // the page is a part of the collection, filtered or not
         chooseExportFolder(model: model, fallback: $exporting, ids: exportIDs, subfolder: exportSubfolder)
     }
 
@@ -630,9 +679,9 @@ struct DocumentsView: View {
             Label(exportTitle(docs), systemImage: "square.and.arrow.up")
                 .lineLimit(isCompact ? nil : 1).fixedSize(horizontal: !isCompact, vertical: true)
         }
-        .disabled(filtered && docs.isEmpty)
+        .disabled(docs.isEmpty)
         .help(filtered ? String(localized: "Nur die Dokumente exportieren, die gerade in der Liste stehen")
-                       : String(localized: "Die gesamte Dokumentensammlung exportieren"))
+                       : String(localized: "Alle Dokumente dieser Seite exportieren"))
     }
 
     /// Less frequent list actions, next to the export (#1543).
@@ -641,7 +690,7 @@ struct DocumentsView: View {
         return Menu {
             if withExport {
                 Button(exportTitle(docs), systemImage: "square.and.arrow.up") { startExport(docs) }
-                    .disabled(isFiltered && docs.isEmpty)
+                    .disabled(docs.isEmpty)
                 Divider()
             }
             Button("Alle als gelesen markieren") { model.markDocumentsSeen(unread, seen: true) }
@@ -706,11 +755,11 @@ struct DocumentsView: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 16) {
                         unseenToggle
-                        unlinkedToggle
+                        if model.documentsScope == .receipts { unlinkedToggle }
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         unseenToggle
-                        unlinkedToggle
+                        if model.documentsScope == .receipts { unlinkedToggle }
                     }
                 }
             }
@@ -855,7 +904,8 @@ private struct DocumentRow: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     let doc: DocumentInfo
-    let account: String
+    /// nil: the list is grouped by account, its name is in the heading
+    let account: String?
     /// Selected in the list that has the focus (macOS).
     let focusedSelection: Bool
     /// "Nur ohne zugeordneten Umsatz" is on: bank documents say why they are listed, too.
@@ -891,14 +941,14 @@ private struct DocumentRow: View {
                 .frame(width: stacksDate ? nil : 22)
                 .overlay(alignment: .topLeading) {
                     if !doc.seen {
-                        Circle().fill(tint(Color.blue)).frame(width: 8, height: 8).offset(x: -4, y: -3)
+                        Circle().fill(tint(Theme.newDot)).frame(width: 8, height: 8).offset(x: -4, y: -3)
                             .accessibilityLabel(Text("Ungelesen"))
                     }
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(doc.title).fontWeight(doc.seen ? .medium : .bold).lineLimit(stacksDate ? nil : 2)
                     .frame(maxWidth: .infinity, alignment: .leading).sensitive()
-                Text("\(doc.originTitle) · \(account)")
+                Text(verbatim: account.map { "\(doc.originTitle) · \($0)" } ?? DocumentFilters.typeTitle(doc.docType))
                     .appFont(.caption).foregroundStyle(secondary).lineLimit(1).sensitive()
                 if stacksDate { date }
                 if !doc.bookingLabel.isEmpty {
@@ -942,6 +992,29 @@ extension View {
     }
 }
 
+/// The bank documents of one account in the list.
+struct DocumentAccountSection: Identifiable {
+    /// nil: without an account
+    let accountID: Int64?
+    let title: String
+    let docs: [DocumentInfo]
+    var id: Int64 { accountID ?? -1 }
+    var unseen: Int { docs.filter { !$0.seen }.count }
+
+    /// `docs` by account: first the accounts in `order`, then any other, without an account last. The
+    /// documents keep their order.
+    static func group(_ docs: [DocumentInfo], order: [Int64], title: (DocumentInfo) -> String) -> [DocumentAccountSection] {
+        let byAccount = Dictionary(grouping: docs, by: \.accountId)
+        let known = order.filter { byAccount[$0] != nil }
+        let others = byAccount.keys.compactMap { $0 }.filter { !known.contains($0) }.sorted()
+        let ids: [Int64?] = known + others + (byAccount[nil] == nil ? [] : [nil])
+        return ids.compactMap { id in
+            guard let docs = byAccount[id], let first = docs.first else { return nil }
+            return DocumentAccountSection(accountID: id, title: title(first), docs: docs)
+        }
+    }
+}
+
 /// Type and year filter of the document list (client side: the list is already in memory).
 enum DocumentFilters {
     /// Known types in reading order; others follow alphabetically.
@@ -967,7 +1040,7 @@ enum DocumentFilters {
         case "abrechnung": String(localized: "Abrechnung")
         case "steuer": String(localized: "Steuer")
         case "kontoauszug": String(localized: "Kontoauszug")
-        case "postbox": String(localized: "Postbox")
+        case "postbox": String(localized: "Bankpost")
         case "beleg": String(localized: "Beleg")
         default: type
         }
