@@ -4,6 +4,7 @@ import Foundation
 ///
 ///  --demo-seed            fill a throw-away vault with demo data
 ///  --demo-small           with it: six accounts only, for calm pictures
+///  --demo-year            with both: twelve months of bookings, for the Haushaltsbuch
 ///  GIROCRAB_DEMO_SEED=1   same, via environment (works for Xcode schemes / iOS)
 ///  --demo-sync            (with demo data) start "Sync All" right away, to
 ///                         see the push-TAN / code / redirect 2FA sheets
@@ -71,6 +72,8 @@ public struct LaunchOptions: Sendable {
     public var demoSeed: Bool
     /// `--demo-small`: the demo with six accounts only, for calm pictures.
     public var demoSmall = false
+    /// `--demo-year`: with it, twelve months of bookings for the Haushaltsbuch.
+    public var demoYear = false
     public var screenshotPath: String?
     public var dark: Bool
     /// raw value of `AppTextSize`, see `--text-size`
@@ -219,6 +222,7 @@ public struct LaunchOptions: Sendable {
         }
         self.demoSeed = demo
         self.demoSmall = arguments.contains("--demo-small")
+        self.demoYear = arguments.contains("--demo-year")
         self.screenshotPath = shot
         self.dark = arguments.contains("--dark")
         if let i = arguments.firstIndex(of: "--design"), i + 1 < arguments.count {

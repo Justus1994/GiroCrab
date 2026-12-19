@@ -496,6 +496,17 @@
         }
       }
     },
+    "%@ nach Kategorie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ by category"
+          }
+        }
+      }
+    },
     "%@ neue Buchungen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -987,6 +998,23 @@
         }
       }
     },
+    "%@: %@ Unterschied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@ Unterschied"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@ difference"
+          }
+        }
+      }
+    },
     "%@: %lld neue Kontoauszüge" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1105,6 +1133,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: no new statements. If the bank does not offer electronic statements via FinTS, they cannot be fetched here."
+          }
+        }
+      }
+    },
+    "%@: noch nicht geprüft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: not checked yet"
+          }
+        }
+      }
+    },
+    "%@: passt so" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: accepted"
+          }
+        }
+      }
+    },
+    "%@: stimmt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: correct"
           }
         }
       }
@@ -2935,6 +2996,17 @@
         }
       }
     },
+    "%lld weitere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more"
+          }
+        }
+      }
+    },
     "%lld zu prüfen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3796,6 +3868,17 @@
         }
       }
     },
+    "+ Übrig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ Left over"
+          }
+        }
+      }
+    },
     "+%lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4223,6 +4306,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "<!-- Briefly describe the problem: what did you do, what did you expect, what happened instead? Please no real IBANs, names or booking data. -->"
+          }
+        }
+      }
+    },
+    "= müsste da sein" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "= should be there"
           }
         }
       }
@@ -5866,6 +5960,17 @@
         }
       }
     },
+    "Alle Händler" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All merchants"
+          }
+        }
+      }
+    },
     "Alle Jahre" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6005,6 +6110,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Load all statements"
+          }
+        }
+      }
+    },
+    "Alle Kosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All costs"
           }
         }
       }
@@ -6323,6 +6439,28 @@
         }
       }
     },
+    "Alles ausrollen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand all"
+          }
+        }
+      }
+    },
+    "Alles einrollen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse all"
+          }
+        }
+      }
+    },
     "Alles erledigt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6396,6 +6534,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Everything your family needs to know if something happens to you: accounts, depots, loans, contracts and standing orders from GiroCrab, plus your notes. Print it and keep it safe; once a year the overview reminds you to update it."
+          }
+        }
+      }
+    },
+    "Alles, was du bei einem Händler ausgegeben hast, Monat für Monat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything you spent at one merchant, month by month."
           }
         }
       }
@@ -6587,6 +6736,17 @@
         }
       }
     },
+    "Als Reiter anheften" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin as tab"
+          }
+        }
+      }
+    },
     "Als Vorlage speichern …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6770,6 +6930,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amazon returned an unexpected response."
+          }
+        }
+      }
+    },
+    "Amazon je Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amazon per month"
           }
         }
       }
@@ -7985,6 +8156,17 @@
         }
       }
     },
+    "Arbeitslosengeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unemployment benefit"
+          }
+        }
+      }
+    },
     "Arbeitsmittel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8124,6 +8306,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Payment type"
+          }
+        }
+      }
+    },
+    "Artikel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items"
           }
         }
       }
@@ -8922,6 +9115,17 @@
         }
       }
     },
+    "Ausgegeben" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent"
+          }
+        }
+      }
+    },
     "Ausgeklappt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9407,6 +9611,17 @@
         }
       }
     },
+    "Automatisch zuordnen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign automatically"
+          }
+        }
+      }
+    },
     "Automatisch, Hell, Dunkel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9480,6 +9695,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Also import"
+          }
+        }
+      }
+    },
+    "BAföG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student grant (BAföG)"
           }
         }
       }
@@ -10947,6 +11173,17 @@
         }
       }
     },
+    "Bereich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section"
+          }
+        }
+      }
+    },
     "Bereiche hierher ziehen oder mit ⊖ ausblenden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12389,6 +12626,17 @@
         }
       }
     },
+    "Blau: Budget, frei änderbar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue: budget, change it as you like."
+          }
+        }
+      }
+    },
     "Bleibt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12807,6 +13055,17 @@
         }
       }
     },
+    "Buchungen im %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions in %@"
+          }
+        }
+      }
+    },
     "Buchungen im Konto anzeigen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12972,6 +13231,17 @@
         }
       }
     },
+    "Budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        }
+      }
+    },
     "Budget bearbeiten …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13056,6 +13326,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Books"
+          }
+        }
+      }
+    },
+    "Bürgergeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basic income support"
           }
         }
       }
@@ -13506,6 +13787,17 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "Dafür braucht es zwei Personen. Lege in der Seitenleiste je Person eine Gruppe mit ihren Konten an." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This needs two people. In the sidebar, create one group per person with their accounts."
+          }
+        }
+      }
     },
     "Darlehen" : {
       "extractionState" : "manual",
@@ -13958,6 +14250,17 @@
         }
       }
     },
+    "Das ganze Haushaltsbuch als Excel-Datei mit Formeln, Diagrammen und allen Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole household book as an Excel file with formulas, charts and all transactions"
+          }
+        }
+      }
+    },
     "Das gespeicherte Passwort ist nicht verfügbar. Melden Sie sich im Bankformular an oder prüfen Sie die Zugangseinstellungen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14405,6 +14708,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your tax year %@"
+          }
+        }
+      }
+    },
+    "Deine Bestellungen. Nur zum Aufschlüsseln: Im Haushaltsbuch zählt die Abbuchung vom Konto." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your orders. Only a breakdown: the household book counts the payment from the account."
           }
         }
       }
@@ -15135,6 +15449,17 @@
         }
       }
     },
+    "Der Stand der Bank passt zu den Buchungen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank’s balance matches the transactions."
+          }
+        }
+      }
+    },
     "Der Tag ist %u Buchungen zugeordnet und wird bei allen entfernt. Die Buchungen bleiben." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15659,6 +15984,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose the chart type (line, bars, pie) and the bar width right below the chart. Bars show the average balance per month (per day for short periods, per year beyond six years) and make trends and years comparable. Dashed lines mark the turn of the year."
+          }
+        }
+      }
+    },
+    "Diagramme" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charts"
           }
         }
       }
@@ -16997,6 +17333,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This folder lists my accounts, depots, loans, contracts and standing orders so that my family has an overview in an emergency. It contains no PINs or passwords."
+          }
+        }
+      }
+    },
+    "Diese Tabelle als Excel-Datei mit Formeln, Diagrammen und allen Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This table as an Excel file with formulas, charts and all transactions"
           }
         }
       }
@@ -19088,6 +19435,17 @@
         }
       }
     },
+    "Einkommen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income"
+          }
+        }
+      }
+    },
     "Einkäufe" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19288,6 +19646,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Income and expenses per period"
+          }
+        }
+      }
+    },
+    "Einnahmen und was übrig bleibt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income and what is left"
+          }
+        }
+      }
+    },
+    "Einnahmen, Kosten, Übrig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income, costs, left over"
           }
         }
       }
@@ -19622,6 +20002,17 @@
         }
       }
     },
+    "Elterngeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parental allowance"
+          }
+        }
+      }
+    },
     "Empfänger" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19629,6 +20020,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recipient"
+          }
+        }
+      }
+    },
+    "Empfänger / Auftraggeber" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee / payer"
           }
         }
       }
@@ -20238,6 +20640,17 @@
         }
       }
     },
+    "Erstattet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refunded"
+          }
+        }
+      }
+    },
     "Erstattung" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20472,6 +20885,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "There is nothing new from the GiroCrab project right now."
+          }
+        }
+      }
+    },
+    "Es gibt einen Unterschied, den du geprüft hast." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is a difference that you have checked."
           }
         }
       }
@@ -21059,6 +21483,17 @@
         }
       }
     },
+    "Fester Anteil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed share"
+          }
+        }
+      }
+    },
     "Festgeld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21472,6 +21907,39 @@
         }
       }
     },
+    "Fix und flexibel, je Person" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed and flexible, per person"
+          }
+        }
+      }
+    },
+    "Fixkosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed costs"
+          }
+        }
+      }
+    },
+    "Fixkosten nach Kategorie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed costs by category"
+          }
+        }
+      }
+    },
     "Fixkosten offen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21534,6 +22002,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flex token"
+          }
+        }
+      }
+    },
+    "Flexibel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexible"
+          }
+        }
+      }
+    },
+    "Flexible Kosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexible costs"
+          }
+        }
+      }
+    },
+    "Flexible Kosten nach Kategorie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexible costs by category"
           }
         }
       }
@@ -22832,6 +23333,39 @@
         }
       }
     },
+    "Gemeinsam" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        }
+      }
+    },
+    "Gemeinsame Konten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared accounts"
+          }
+        }
+      }
+    },
+    "Gemeinsames Konto …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared account …"
+          }
+        }
+      }
+    },
     "Gemeinschaftskonten (%lld) sind nur mit dem eigenen Anteil eingerechnet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23910,6 +24444,17 @@
         }
       }
     },
+    "Girokonten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current accounts"
+          }
+        }
+      }
+    },
     "Girokonto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24688,6 +25233,17 @@
         }
       }
     },
+    "Halb und halb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Half and half"
+          }
+        }
+      }
+    },
     "Halbjahr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24761,6 +25317,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Household"
+          }
+        }
+      }
+    },
+    "Haushaltsbuch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Household book"
+          }
+        }
+      }
+    },
+    "Haushaltsbuch %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Household book %@"
           }
         }
       }
@@ -25773,6 +26351,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wait in background"
+          }
+        }
+      }
+    },
+    "Im Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the year"
           }
         }
       }
@@ -27979,6 +28568,17 @@
         }
       }
     },
+    "Kein Händler gefunden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No merchant found."
+          }
+        }
+      }
+    },
     "Kein Klartext – Hinweis ausgeblendet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29129,6 +29729,28 @@
         }
       }
     },
+    "Kindergeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Child benefit"
+          }
+        }
+      }
+    },
+    "Kinderzuschlag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supplementary child allowance"
+          }
+        }
+      }
+    },
     "Kino" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30136,6 +30758,28 @@
         }
       }
     },
+    "Kontoabgleich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance check"
+          }
+        }
+      }
+    },
+    "Kontoabgleich: Geld aufs Sparkonto steht nur dort, weil es keine Ausgabe ist. GiroCrab merkt sich jeden Monat den Stand der Bank. Für frühere Monate klickst du auf den Punkt und trägst ihn aus dem Kontoauszug ein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance check: money moved to savings appears only there because it is not an expense. GiroCrab notes the bank’s balance every month. For earlier months, click the dot and enter it from your statement."
+          }
+        }
+      }
+    },
     "Kontoangaben wählen …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30587,6 +31231,17 @@
         }
       }
     },
+    "Kontrolle: alle Buchungen erfasst?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check: all transactions included?"
+          }
+        }
+      }
+    },
     "Kopfbereich" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30741,6 +31396,17 @@
         }
       }
     },
+    "Kosten daraus aufteilen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split its costs"
+          }
+        }
+      }
+    },
     "Kosten der Vermietung: Darlehenszinsen (nicht die Tilgung), Instandhaltung, Grundsteuer, Versicherungen, Verwaltung, Abschreibung des Gebäudes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30796,6 +31462,17 @@
         }
       }
     },
+    "Kosten je Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Costs per month"
+          }
+        }
+      }
+    },
     "Kosten pro Jahr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30836,6 +31513,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kranken- und Pflegeversicherung"
+          }
+        }
+      }
+    },
+    "Krankengeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sick pay"
           }
         }
       }
@@ -30990,6 +31678,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ring chart of the composition, %lld segments"
+          }
+        }
+      }
+    },
+    "Kreisdiagramm: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pie chart: %@"
           }
         }
       }
@@ -31200,6 +31899,17 @@
         }
       }
     },
+    "Kästen am Griff ziehen, an der Ecke größer oder kleiner machen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag tiles by the grip, resize them at the corner."
+          }
+        }
+      }
+    },
     "Käufe" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31400,6 +32110,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Term until %@"
+          }
+        }
+      }
+    },
+    "Laut Bank ist mehr auf dem Konto, als die Buchungen ergeben. Wahrscheinlich fehlt ein Eingang, oder eine Buchung ist doppelt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank shows more in the account than the transactions add up to. An incoming payment is probably missing, or a transaction is there twice."
+          }
+        }
+      }
+    },
+    "Laut Bank ist weniger auf dem Konto, als die Buchungen ergeben. Wahrscheinlich fehlt eine Buchung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank shows less in the account than the transactions add up to. A transaction is probably missing."
           }
         }
       }
@@ -31833,6 +32565,17 @@
         }
       }
     },
+    "Links sind nur andere Konten angekreuzt, deshalb zählen gerade diese." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only other accounts are ticked on the left, so these count for now."
+          }
+        }
+      }
+    },
     "Liquidität & Geldmarkt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31983,6 +32726,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Logos in the Portfolio View"
+          }
+        }
+      }
+    },
+    "Lohn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wages"
           }
         }
       }
@@ -33533,6 +34287,17 @@
         }
       }
     },
+    "Mutterschaftsgeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maternity benefit"
+          }
+        }
+      }
+    },
     "Möbel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33650,6 +34415,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filter by amount"
+          }
+        }
+      }
+    },
+    "Nach Einzahlungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By deposits"
+          }
+        }
+      }
+    },
+    "Nach Excel …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To Excel …"
           }
         }
       }
@@ -35262,6 +36049,17 @@
         }
       }
     },
+    "Nicht aufteilen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not split"
+          }
+        }
+      }
+    },
     "Nicht eindeutige Kategorien: %@. Dort haben mehrere Kategorien denselben Namen, auch bei anderer Groß- und Kleinschreibung. Benennen Sie sie in GiroCrab eindeutig um, oder übernehmen Sie die Kategorien nicht." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35280,6 +36078,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ambiguous categories: %@. Several categories there have the same name, also with different capitalization. Give them distinct names in GiroCrab or in the program that created the database, or don't import the categories."
+          }
+        }
+      }
+    },
+    "Nicht enthalten: Buchungen in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not included: transactions in %@"
           }
         }
       }
@@ -36077,6 +36886,17 @@
         }
       }
     },
+    "Noch übrig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining"
+          }
+        }
+      }
+    },
     "Nominal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36435,6 +37255,17 @@
         }
       }
     },
+    "Nur Fixkosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed costs only"
+          }
+        }
+      }
+    },
     "Nur Konflikte" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36672,6 +37503,17 @@
         }
       }
     },
+    "Nur flexible Kosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexible costs only"
+          }
+        }
+      }
+    },
     "Nur für Power-User: Mit eigener Application-ID und PEM-Schlüssel nutzt GiroCrab statt des Web-Logins die PSD2-Schnittstelle von Enable Banking." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36867,6 +37709,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Next step"
+          }
+        }
+      }
+    },
+    "Nächstes Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next year"
           }
         }
       }
@@ -37124,6 +37977,17 @@
         }
       }
     },
+    "Ohne Haken zählt, von wessen Konto bezahlt wurde." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With nothing ticked, it counts whose account paid."
+          }
+        }
+      }
+    },
     "Ohne Inhaber" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37203,6 +38067,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unnamed"
+          }
+        }
+      }
+    },
+    "Ohne Person" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No person"
           }
         }
       }
@@ -37423,6 +38298,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orange Light"
+          }
+        }
+      }
+    },
+    "Orange: flexible Kosten, die deutlich höher waren als in einem üblichen Monat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange: flexible costs that were much higher than in a usual month."
+          }
+        }
+      }
+    },
+    "Orange: flexible Kosten, die deutlich höher waren als in einem üblichen Monat. Fix oder flexibel änderst du per Rechtsklick auf die Kategorie." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange: flexible costs that were much higher than in a usual month. Right-click a category to change fixed or flexible."
           }
         }
       }
@@ -37918,6 +38815,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add matching account"
+          }
+        }
+      }
+    },
+    "Passt so" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That’s fine"
           }
         }
       }
@@ -38720,6 +39628,17 @@
         }
       }
     },
+    "Posten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
+          }
+        }
+      }
+    },
     "Postfach auflisten …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39441,6 +40360,17 @@
         }
       }
     },
+    "Rechnet aus dem Blatt „Buchungen“. Mit 1, 2, 3 am linken Rand rollst du alles ein oder aus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculated from the sheet “Transactions”. 1, 2, 3 on the left edge collapse or expand everything."
+          }
+        }
+      }
+    },
     "Rechnung, Kassenbon oder Foto hierher ziehen: GiroCrab sucht den passenden Umsatz." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39839,6 +40769,17 @@
         }
       }
     },
+    "Reihe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series"
+          }
+        }
+      }
+    },
     "Reihenfolge" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39923,6 +40864,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Travel"
+          }
+        }
+      }
+    },
+    "Reiter entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove tab"
           }
         }
       }
@@ -42058,6 +43010,17 @@
         }
       }
     },
+    "Sparen & Investieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving & investing"
+          }
+        }
+      }
+    },
     "Sparen und Investieren" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42076,6 +43039,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Savings and provision"
+          }
+        }
+      }
+    },
+    "Sparkonten & Depots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings & securities"
           }
         }
       }
@@ -42472,6 +43446,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading as of %@ …"
+          }
+        }
+      }
+    },
+    "Stand am Anfang" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance at start"
+          }
+        }
+      }
+    },
+    "Stand am Monatsanfang" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance at start of month"
+          }
+        }
+      }
+    },
+    "Stand am Monatsende" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance at end of month"
+          }
+        }
+      }
+    },
+    "Stand laut Bank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance per bank"
           }
         }
       }
@@ -44606,6 +45624,17 @@
         }
       }
     },
+    "Teuerster Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most expensive month"
+          }
+        }
+      }
+    },
     "Text Größe" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -44779,6 +45808,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trade Republic session taken over"
+          }
+        }
+      }
+    },
+    "Trage die Stände aus dem Kontoauszug ein, dann prüft GiroCrab den Monat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the balances from your statement and GiroCrab checks the month."
           }
         }
       }
@@ -45296,6 +46336,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transfer detected: transfer between your account and a payment service."
+          }
+        }
+      }
+    },
+    "Umbuchungen zwischen eigenen Konten sind nicht enthalten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfers between your own accounts are not included."
           }
         }
       }
@@ -45861,6 +46912,17 @@
         }
       }
     },
+    "Unterhaltsvorschuss" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advance child maintenance"
+          }
+        }
+      }
+    },
     "Unterkategorien einbeziehen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -45879,6 +46941,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subcategories ›"
+          }
+        }
+      }
+    },
+    "Unterschied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difference"
           }
         }
       }
@@ -46200,6 +47273,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connections via %@ are locked because this version contains a security vulnerability or a serious bug in bank access. Your data stays readable."
+          }
+        }
+      }
+    },
+    "Verbraucht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used"
           }
         }
       }
@@ -47571,6 +48655,17 @@
         }
       }
     },
+    "Vorheriges Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous year"
+          }
+        }
+      }
+    },
     "Vorheriges Konto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48017,6 +49112,17 @@
         }
       }
     },
+    "Was hat welcher Posten in welchem Monat gekostet? Ein Klick auf einen Betrag zeigt die Buchungen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What did each item cost in each month? Click an amount to see its transactions."
+          }
+        }
+      }
+    },
     "Was ist passiert?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48024,6 +49130,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "What happened?"
+          }
+        }
+      }
+    },
+    "Was kam rein, was ging raus, was bleibt übrig? Ein Klick auf einen Betrag zeigt die Buchungen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What came in, what went out, what is left? Click an amount to see its transactions."
+          }
+        }
+      }
+    },
+    "Was möchtest du sehen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What would you like to see?"
           }
         }
       }
@@ -48553,6 +49681,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If you don't use monthly budgets, hide the budget card and “Set Monthly Budget …” completely. Also available in the View menu."
+          }
+        }
+      }
+    },
+    "Wer mehr einzahlt, trägt mehr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever pays in more bears more"
+          }
+        }
+      }
+    },
+    "Wer trägt wie viel?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who bears how much?"
           }
         }
       }
@@ -49327,6 +50477,17 @@
         }
       }
     },
+    "Woher kommt das Geld?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where does the money come from?"
+          }
+        }
+      }
+    },
     "Wohnen und Nebenkosten" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49334,6 +50495,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Housing and utilities"
+          }
+        }
+      }
+    },
+    "Wohngeld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Housing benefit"
           }
         }
       }
@@ -49559,6 +50731,17 @@
         }
       }
     },
+    "Zahlen zu den Diagrammen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Figures behind the charts"
+          }
+        }
+      }
+    },
     "Zahltag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49599,6 +50782,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Payments"
+          }
+        }
+      }
+    },
+    "Zahlungen an Amazon. Sie sind im Haushaltsbuch schon enthalten. Mit verbundenem Amazon-Konto stehen hier die Artikel." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payments to Amazon. They are already included in the household book. With a connected Amazon account the items are listed here."
           }
         }
       }
@@ -50186,6 +51380,28 @@
         }
       }
     },
+    "Zu den Fixkosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to fixed costs"
+          }
+        }
+      }
+    },
+    "Zu den flexiblen Kosten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to flexible costs"
+          }
+        }
+      }
+    },
     "Zu diesen Vormerkungen wurde weder ein offener noch ein gebuchter Umsatz gefunden:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50204,6 +51420,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "To do"
+          }
+        }
+      }
+    },
+    "Zu gleichen Teilen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In equal parts"
           }
         }
       }
@@ -50871,6 +52098,17 @@
         }
       }
     },
+    "Zuwendungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gifts of money"
+          }
+        }
+      }
+    },
     "Zuwendungsbestätigung aufheben" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50966,6 +52204,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Counts the balance at the start of the period as income."
+          }
+        }
+      }
+    },
+    "Zählt mit:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Included:"
           }
         }
       }
@@ -51334,6 +52583,17 @@
         }
       }
     },
+    "eigener Balkenteil „Gemeinsam“" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shown as its own part “Shared”"
+          }
+        }
+      }
+    },
     "einblenden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51639,6 +52899,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "in %lld days"
+          }
+        }
+      }
+    },
+    "in ganzen Euro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in whole euros"
           }
         }
       }
@@ -52023,6 +53294,17 @@
         }
       }
     },
+    "noch kein Stand der Bank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no bank balance yet"
+          }
+        }
+      }
+    },
     "noch nie eingezogen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52074,6 +53356,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "optional, e.g. 999.9 or 585"
+          }
+        }
+      }
+    },
+    "passt so" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "accepted"
           }
         }
       }
@@ -52195,6 +53488,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "soweit nicht aus dem Nachlass bezahlt"
+          }
+        }
+      }
+    },
+    "stimmt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "correct"
           }
         }
       }
@@ -52793,6 +54097,28 @@
         }
       }
     },
+    "± Umbuchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "± Transfers"
+          }
+        }
+      }
+    },
+    "± Umbuchungen, z. B. aufs Sparkonto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "± Transfers, e.g. to savings"
+          }
+        }
+      }
+    },
     "·" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53147,6 +54473,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avg. balance"
+          }
+        }
+      }
+    },
+    "Ø pro Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø per month"
           }
         }
       }

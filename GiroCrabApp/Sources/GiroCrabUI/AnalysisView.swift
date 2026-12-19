@@ -12,12 +12,13 @@ struct AnalysisView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("analysis.period") private var period: AnalysisPeriod = .thisMonth
     @AppStorage("analysis.comparison") private var comparison: AnalysisComparison = .previousYear
-    @AppStorage("analysis.expenses") private var expenses = true
-    /// "GuV": income against expenses as a private income statement instead of the ring.
-    @AppStorage("analysis.statement") private var showsStatement = false
-    /// „Für die Bank“: the printable financial overview with the accounts to include (docs/FINANZUEBERSICHT_UI.md).
-    @AppStorage(AnalysisView.bankKey) private var showsBank = false
-    static let bankKey = "analysis.bank"
+    /// The tab that is open (`AnalysisTab`).
+    @AppStorage(AnalysisTab.key) private var tabRaw = AnalysisTab.book.raw
+    @AppStorage(BookAccounts.key) private var accountsRaw = BookAccounts.standard
+    @State private var bookYear = Calendar.current.component(.year, from: Date())
+    @State private var book: MonthData?
+    /// Bumped when something the Haushaltsbuch keeps in the vault changed.
+    @State private var bookRevision = 0
     @State private var statement: HouseholdStatement.Statement?
     @State private var parent: Int64?
     @State private var loaded: Loaded?
@@ -44,6 +45,29 @@ struct AnalysisView: View {
         let categories: [GiroCrabCore.Category]
     }
 
+    private struct BookKey: Equatable {
+        let year: Int
+        let revision: Int
+        let totals: Int
+        let accounts: [Int64]
+        let categories: [GiroCrabCore.Category]
+    }
+
+    /// A person or merchant that is gone leads back to the Haushaltsbuch.
+    private var tab: AnalysisTab {
+        let tab = AnalysisTab(raw: tabRaw)
+        guard let book else { return tab }
+        switch tab {
+        case .person(let key): return tabPersons.contains { $0.key == key } ? tab : .book
+        case .pinned(let i): return book.pinnedMerchants.indices.contains(i) ? tab : .merchants
+        default: return tab
+        }
+    }
+    /// „Ausgaben“ and „Einnahmen“ share one view, „GuV“ and „Für die Bank“ have their own.
+    private var expenses: Bool { tab != .income }
+    private var showsStatement: Bool { tab == .statement }
+    private var showsBank: Bool { tab == .bank }
+
     private var slices: [AnalysisSlice] {
         guard let loaded else { return [] }
         return AnalysisData.slices(loaded.now, previous: loaded.before, parent: parent, expenses: expenses)
@@ -56,31 +80,17 @@ struct AnalysisView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                if showsBank {
-                    FinanceReportSheet(embedded: true)
-                } else if showsStatement {
-                    if let statement { StatementView(statement: statement, period: period.title) }
-                } else {
-                    breadcrumb
-                    // ring beside the table where it fits, else above it (narrow iPad, iPhone)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 28) {
-                            ring.frame(width: 340)
-                            table.frame(minWidth: 380, maxWidth: .infinity)
-                        }
-                        VStack(alignment: .leading, spacing: 20) {
-                            ring.frame(maxWidth: 340).frame(maxWidth: .infinity)
-                            table
-                        }
-                    }
-                    monthChart
-                }
+        VStack(spacing: 0) {
+            AnalysisTabBar(tab: tab, persons: tabPersons, pinned: pinnedNames) { tabRaw = $0.raw }
+            if tab.isBook {
+                HouseholdBookView(data: book, tab: tab, year: $bookYear, open: { tabRaw = $0.raw }, changed: { bookRevision += 1 })
+            } else {
+                ScrollView { pages }
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task(id: BookKey(year: bookYear, revision: bookRevision, totals: model.totalsVersion,
+                          accounts: model.currentFilter.accountIds, categories: model.categories)) {
+            if let loaded = await model.loadMonthData(year: bookYear), !Task.isCancelled { book = loaded }
         }
         .task(id: LoadKey(period: period, comparison: comparison, expenses: expenses,
                           accounts: model.currentFilter.accountIds, categories: model.categories)) { await load() }
@@ -101,29 +111,57 @@ struct AnalysisView: View {
         .bookingOutputSheets()
     }
 
+    /// Only persons with an account that counts: cash of both needs no tab while cash is left out.
+    private var tabPersons: [MonthMatrix.Person] {
+        guard let book else { return [] }
+        let ids = book.countedAccounts(BookAccounts.decode(accountsRaw))
+        return book.persons.filter { p in ids.contains { book.accountPersons[$0] == p.key } }
+    }
+
+    private var pinnedNames: [String] {
+        guard let book else { return [] }
+        let names = Dictionary(book.merchants.map { ($0.key, $0.name) }, uniquingKeysWith: { a, _ in a })
+        return book.pinnedMerchants.map { names[$0] ?? $0.prefix(1).uppercased() + $0.dropFirst() }
+    }
+
+    private var pages: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            if showsBank {
+                FinanceReportSheet(embedded: true)
+            } else if showsStatement {
+                if let statement { StatementView(statement: statement, period: period.title) }
+            } else {
+                breadcrumb
+                // ring beside the table where it fits, else above it (narrow iPad, iPhone)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 28) {
+                        ring.frame(width: 340)
+                        table.frame(minWidth: 380, maxWidth: .infinity)
+                    }
+                    VStack(alignment: .leading, spacing: 20) {
+                        ring.frame(maxWidth: 340).frame(maxWidth: .infinity)
+                        table
+                    }
+                }
+                monthChart
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     // MARK: - Parts
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Auswertung").appFont(.title2, weight: .bold)
-                    // one line that fits the chosen view
-                    Text(showsBank ? "Eine Übersicht deiner Finanzen zum Vorlegen, aus den Konten, die du links ankreuzt."
-                         : showsStatement ? "Einnahmen links, Ausgaben rechts, darunter was übrig bleibt."
-                         : expenses ? "Wofür ging das Geld? Ein Klick auf einen Teil zeigt mehr, Unterkategorien öffnen sich mit ›."
-                         : "Woher kam das Geld? Ein Klick auf einen Teil zeigt mehr, Unterkategorien öffnen sich mit ›.")
-                        .appFont(.callout).foregroundStyle(Theme.secondary)
-                }
-                Spacer()
-                Picker("Richtung", selection: Binding(get: { showsBank ? 3 : showsStatement ? 2 : (expenses ? 0 : 1) },
-                                                      set: { showsBank = $0 == 3; showsStatement = $0 == 2; if $0 < 2 { expenses = $0 == 0 } })) {
-                    Text("Ausgaben").tag(0)
-                    Text("Einnahmen").tag(1)
-                    Text("GuV").tag(2)
-                    Text("Für die Bank").tag(3)
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tab.title).appFont(.title2, weight: .bold)
+                Text(showsBank ? "Eine Übersicht deiner Finanzen zum Vorlegen, aus den Konten, die du links ankreuzt."
+                     : showsStatement ? "Einnahmen links, Ausgaben rechts, darunter was übrig bleibt."
+                     : expenses ? "Wofür ging das Geld? Ein Klick auf einen Teil zeigt mehr, Unterkategorien öffnen sich mit ›."
+                     : "Woher kam das Geld? Ein Klick auf einen Teil zeigt mehr, Unterkategorien öffnen sich mit ›.")
+                    .appFont(.callout).foregroundStyle(Theme.secondary)
             }
             // the bank overview brings its own period and accounts
             if !showsBank {

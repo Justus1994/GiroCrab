@@ -19,6 +19,7 @@ final class CategoryPeriodTests: XCTestCase {
         AppDefaults.store.removeObject(forKey: AppModel.lastPeriodKey)
         AppDefaults.store.removeObject(forKey: AppModel.subcategoryPeriodsKey)
         AppDefaults.store.removeObject(forKey: AppModel.singlePeriodKey)
+        AppDefaults.store.removeObject(forKey: AppModel.openingBalanceKey)
     }
 
     func testStorageKeyRoundTrip() {

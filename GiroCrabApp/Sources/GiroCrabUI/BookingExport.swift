@@ -396,7 +396,7 @@ enum ExportDirectory {
 
 /// Bytes handed to `.fileExporter` (PDF / CSV / CAMT.053).
 struct ExportFileDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.pdf, .commaSeparatedText, .xml] }
+    static var readableContentTypes: [UTType] { [.pdf, .commaSeparatedText, .xml, UTType(filenameExtension: "xlsx") ?? .data] }
     var data: Data
     init(data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }

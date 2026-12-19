@@ -1301,7 +1301,7 @@ public final class AppModel {
         }
         if options.demoSeed {
             openDemoVault()
-            if options.demoSmall { reduceDemoAccounts() }
+            if options.demoSmall { reduceDemoAccounts(wholeYear: options.demoYear) }
             if options.demoSheetName == "account-selection" || options.demoSettings == "banks:select" {
                 // a second login reaching accounts the first one delivers (#346)
                 _ = try? vault?.seedDemoAccountSelection()
@@ -1315,7 +1315,10 @@ public final class AppModel {
             case "kategorie", "category":
                 if let c = categories.first(where: { $0.depth == 0 && $0.totalCents < 0 }) { sidebarSelection = .category(c.id) }
             case "auswertung", "analysis": mainPage = .analysis
-            case "bank": mainPage = .analysis; AppDefaults.store.set(true, forKey: AnalysisView.bankKey)
+            case "bank": mainPage = .analysis; AppDefaults.store.set(AnalysisTab.bank.raw, forKey: AnalysisTab.key)
+            case "haushaltsbuch": mainPage = .analysis; AppDefaults.store.set(AnalysisTab.book.raw, forKey: AnalysisTab.key)
+            case "diagramme": mainPage = .analysis; AppDefaults.store.set(AnalysisTab.charts.raw, forKey: AnalysisTab.key)
+            case "haendler", "händler": mainPage = .analysis; AppDefaults.store.set(AnalysisTab.merchants.raw, forKey: AnalysisTab.key)
             case "steuer", "tax": mainPage = .tax
             case "belege", "receipts": sidebarSelection = .receipts
             case "kontoauszuege", "kontoauszüge", "documents": sidebarSelection = .documents
@@ -1473,7 +1476,7 @@ public final class AppModel {
             // Export dialog on the current view's demo bookings.
             period = Period.previousMonth()
             openBookingExport()
-        case "finance-report": mainPage = .analysis; AppDefaults.store.set(true, forKey: AnalysisView.bankKey)
+        case "finance-report": mainPage = .analysis; AppDefaults.store.set(AnalysisTab.bank.raw, forKey: AnalysisTab.key)
         case "tax-report": mainPage = .tax
         case "print":
             // Print dialog (GitHub #53) on last month's demo bookings.
@@ -1581,7 +1584,7 @@ public final class AppModel {
     }
 
     /// `--demo-small`: everyday accounts, two savings accounts, one depot and the partner's account.
-    private func reduceDemoAccounts() {
+    private func reduceDemoAccounts(wholeYear: Bool) {
         guard demoActive, let vault else { return }
         let kept = ["Musterbank Girokonto": "Girokonto", "Bargeld": "Bargeld", "Gemeinschaftskonto": "Girokonto Erika",
                     "Tagesgeld Plus": "Tagesgeld", "Tagesgeld Familie": "Urlaubskonto", "Welt-Depot ETF": "Depot"]
@@ -1606,7 +1609,24 @@ public final class AppModel {
         reloadAll()
         for g in namedUserGroups where g.accounts.isEmpty { try? vault.deleteUserGroup(uuid: g.uuid) }
         numberDemoCategories(vault)
+        if wholeYear { fillDemoYear() }
+        noteDemoBankBalances(vault)
         reloadAll()
+    }
+
+    /// `--demo-small`: what the bank said at the end of every month, with 30 € missing in one of them.
+    private func noteDemoBankBalances(_ vault: Vault) {
+        var book = BankBook()
+        let today = DateText.iso(Date())
+        for a in allAccounts where Self.checksBalance(a.kind) {
+            let days = (try? vault.balanceHistory(accountIds: [a.id], days: 400)) ?? []
+            let gap = days.last.map { String($0.date.prefix(4)) + "-07" } ?? ""
+            for d in days where d.date == AccountCheck.lastDay(String(d.date.prefix(7))) || d.date == today {
+                let late = a.name == "Girokonto" && d.date.prefix(7) < gap
+                book.note(.init(date: d.date, cents: d.balanceCents + (late ? 3000 : 0)), account: a.id)
+            }
+        }
+        try? vault.setSetting(key: BankBook.settingKey, value: book.encoded)
     }
 
     /// `--demo-small`: „1.0 Buchungen“ = „1.1 Einnahmen“ + „1.2 Ausgaben“, this year with the opening balance,

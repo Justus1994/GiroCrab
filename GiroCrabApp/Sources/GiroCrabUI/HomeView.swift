@@ -12,52 +12,16 @@ struct HomeView: View {
     @State private var data = HomeData()
     @State private var customizing = false
     @State private var loanPlanned: HomeData.Loan?
-    /// The tile under the finger: the others make room while it moves.
-    @State private var move: TileMove?
-    @State private var width: CGFloat = 900
-
-    static let rowHeight: CGFloat = 46
-    static let spacing: CGFloat = 8
-    static let space = "home.grid"
-
-    struct TileMove: Equatable {
-        let id: String
-        /// Where in the tile it was taken.
-        let grab: CGSize
-        var location: CGPoint
-        /// The order while moving; stored when the tile is let go.
-        var order: [HomeTile]
-        /// The tile it changed places with last: not again before the pointer has left it.
-        var lastTarget: String?
-    }
-
-    private var grid: HomeGridLayout { HomeGridLayout(rowHeight: Self.rowHeight, spacing: Self.spacing) }
-    private var tiles: [HomeTile] { move?.order ?? HomeLayoutStore.decode(layoutRaw) }
-    private var shown: [HomeTile] { tiles.filter { !$0.isHidden } }
-    private func save(_ tiles: [HomeTile]) {
-        withAnimation(Motion.animation(.snappy(duration: 0.2))) { layoutRaw = HomeLayoutStore.encode(tiles) }
-    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
-                GeometryReader { geo in
-                    Color.clear.preference(key: HomeWidthKey.self, value: geo.size.width)
-                }
-                .frame(height: 0)
-                let frames = grid.frames(shown.map(\.size), width: width)
-                grid {
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { i, tile in
-                        tileView(tile, frame: frames[i]).homeSpan(tile.size)
-                            .zIndex(move?.id == tile.id ? 1 : 0)
-                    }
-                }
-                .coordinateSpace(.named(Self.space))
+                TileBoard(raw: $layoutRaw, standard: HomeLayoutStore.standard,
+                          title: { $0 == .month ? Date().formatted(.dateTime.month(.wide)) : $0.title }, link: link) { content($0) }
             }
             .padding(20)
         }
-        .onPreferenceChange(HomeWidthKey.self) { width = $0 }
         .task(id: "\(model.totalsVersion)#\(model.newCount)#\(model.liquidBalance)#\(model.categoriesVersionKey)") {
             model.ensureSubscriptionsLoaded()
             if let d = await model.loadHomeData() { data = d }
@@ -75,116 +39,19 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Customizing
-
     private var customizePopover: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Was soll hier stehen?").appFont(.headline).padding(.bottom, 8)
-            ForEach(tiles) { tile in
-                Divider()
-                HStack(spacing: 8) {
-                    GripDots()
-                    Toggle(isOn: Binding(get: { !tile.isHidden }, set: { on in
-                        save(tiles.map { $0.id == tile.id ? HomeTile($0.kind, $0.size, hidden: on ? nil : true) : $0 })
-                    })) {
-                        Text(tile.kind.title).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .toggleStyle(.switch)
-                    #if os(macOS)
-                    .controlSize(.mini)
-                    #endif
-                }
-                .frame(minHeight: 32)
-                .contentShape(Rectangle())
-                .draggable(tile.id)
-                .dropDestination(for: String.self) { items, _ in
-                    guard let id = items.first, HomeTileKind(rawValue: id) != nil else { return false }
-                    save(HomeLayoutStore.move(id, to: tile.id, in: tiles))
-                    return true
-                }
-                .accessibilityAction(named: Text("Nach oben")) { step(tile, by: -1) }
-                .accessibilityAction(named: Text("Nach unten")) { step(tile, by: 1) }
-            }
-            Divider().padding(.bottom, 4)
+        BoardCustomizer(raw: $layoutRaw, standard: HomeLayoutStore.standard, done: { customizing = false }) {
             #if os(iOS)
             // the Mac has it in Einstellungen › Allgemein
             Toggle(isOn: $atLaunch) { Text("Beim Start zeigen").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
                 .frame(minHeight: 32)
             #endif
-            HStack {
-                Button("Auf Standard zurücksetzen") { save(HomeLayoutStore.standard) }.macLinkButton()
-                Spacer()
-                Button("Fertig") { customizing = false }.keyboardShortcut(.defaultAction)
-            }
-            .padding(.top, 8)
-        }
-        .appFont(.body)
-        .padding(14)
-        .frame(width: 320)
-    }
-
-    private func step(_ tile: HomeTile, by offset: Int) {
-        guard let i = tiles.firstIndex(where: { $0.id == tile.id }), tiles.indices.contains(i + offset) else { return }
-        save(HomeLayoutStore.move(tile.id, to: tiles[i + offset].id, in: tiles))
-    }
-
-    // MARK: - Tiles
-
-    private func tileView(_ tile: HomeTile, frame: CGRect) -> some View {
-        let moving = move.flatMap { $0.id == tile.id ? $0 : nil }
-        return ZStack {
-            if moving != nil {
-                RoundedRectangle(cornerRadius: HomeTileLook.radius, style: .continuous)
-                    .strokeBorder(Theme.tertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-            }
-            HomeTileFrame(
-                tile: tile,
-                title: tile.kind == .month ? Date().formatted(.dateTime.month(.wide)) : tile.kind.title,
-                unit: CGSize(width: (width - Self.spacing * 11) / 12 + Self.spacing, height: Self.rowHeight + Self.spacing),
-                lifted: moving != nil,
-                resize: { size in save(tiles.map { $0.id == tile.id ? HomeTile($0.kind, size, hidden: $0.hidden) : $0 }) },
-                hide: { save(tiles.map { $0.id == tile.id ? HomeTile($0.kind, $0.size, hidden: true) : $0 }) },
-                moved: { drag(tile, $0, frame: frame) }, dropped: drop,
-                link: link(tile)
-            ) {
-                content(tile)
-            }
-            .offset(moving.map { CGSize(width: $0.location.x - $0.grab.width - frame.minX,
-                                        height: $0.location.y - $0.grab.height - frame.minY) } ?? .zero)
-        }
-        .accessibilityAction(named: Text("Nach vorn")) { step(tile, by: -1) }
-        .accessibilityAction(named: Text("Nach hinten")) { step(tile, by: 1) }
-    }
-
-    private func drag(_ tile: HomeTile, _ value: DragGesture.Value, frame: CGRect) {
-        var m = move ?? TileMove(id: tile.id, grab: CGSize(width: value.startLocation.x - frame.minX, height: value.startLocation.y - frame.minY),
-                                 location: value.location, order: tiles)
-        guard m.id == tile.id else { return }
-        m.location = value.location
-        let visible = m.order.filter { !$0.isHidden }
-        let frames = grid.frames(visible.map(\.size), width: width)
-        let target = frames.firstIndex { $0.contains(value.location) }.map { visible[$0].id }
-        if let target, target != tile.id, target != m.lastTarget {
-            m.order = HomeLayoutStore.move(tile.id, to: target, in: m.order)
-            m.lastTarget = target
-            withAnimation(Motion.animation(.snappy(duration: 0.2))) { move = m }
-        } else {
-            if target != m.lastTarget { m.lastTarget = nil }
-            move = m
         }
     }
 
-    private func drop() {
-        guard let m = move else { return }
-        withAnimation(Motion.animation(.snappy(duration: 0.2))) {
-            layoutRaw = HomeLayoutStore.encode(m.order)
-            move = nil
-        }
-    }
-
-    private func link(_ tile: HomeTile) -> HomeTileLink? {
-        switch tile.kind {
+    private func link(_ kind: HomeTileKind) -> HomeTileLink? {
+        switch kind {
         #if os(macOS)
         case .month: HomeTileLink(title: String(localized: "Auswertung")) { model.open(.analysis) }
         #endif
@@ -211,132 +78,9 @@ struct HomeView: View {
     }
 }
 
-private struct HomeWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 900
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 extension AppModel {
     /// Changes whenever categories (and their budgets) are reloaded.
     var categoriesVersionKey: Int { categories.reduce(0) { $0 &+ Int($1.budgetCents ?? 0) &+ Int($1.id) } }
-}
-
-enum HomeTileLook { static let radius: CGFloat = 9 }
-
-struct HomeTileLink {
-    let title: String
-    let action: () -> Void
-}
-
-/// Six small dots: what can be taken and moved.
-private struct GripDots: View {
-    var body: some View {
-        HStack(spacing: 2.5) {
-            ForEach(0..<2, id: \.self) { _ in
-                VStack(spacing: 2.5) { ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 2, height: 2) } }
-            }
-        }
-        .foregroundStyle(Theme.tertiary)
-        .frame(width: 10, height: 14)
-        .contentShape(Rectangle())
-        .accessibilityHidden(true)
-    }
-}
-
-/// The frame every tile shares: the title line moves it, the corner mark sizes it, a right click does both and hides it.
-private struct HomeTileFrame<Content: View>: View {
-    let tile: HomeTile
-    let title: String
-    /// One grid column / row including the gap.
-    let unit: CGSize
-    let lifted: Bool
-    let resize: (HomeTileSize) -> Void
-    let hide: () -> Void
-    let moved: (DragGesture.Value) -> Void
-    let dropped: () -> Void
-    let link: HomeTileLink?
-    @ViewBuilder let content: Content
-    @State private var sizing: CGSize?
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: HomeTileLook.radius, style: .continuous) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                HStack(spacing: 6) {
-                    GripDots()
-                    Text(title).appFont(.body, weight: .semibold).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(HomeView.space))
-                    .onChanged(moved).onEnded { _ in dropped() })
-                .help("Ziehen, um den Kasten zu verschieben")
-                if let link {
-                    Button(action: link.action) {
-                        HStack(spacing: 3) {
-                            Text(link.title)
-                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
-                        }
-                        .appFont(.callout).foregroundStyle(Theme.secondary).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            content
-                // a tile never grows over its place, whatever is in it
-                .frame(minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .clipped()
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(shape.fill(Theme.card))
-        .overlay(shape.strokeBorder(lifted ? Theme.accent : Theme.border, lineWidth: lifted ? 1.5 : 1))
-        .shadow(color: .black.opacity(lifted ? 0.25 : 0), radius: 10, y: 4)
-        .overlay(alignment: .bottomTrailing) { corner }
-        .overlay(alignment: .topLeading) {
-            if let sizing {
-                shape.strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    .frame(width: sizing.width, height: sizing.height)
-                    .allowsHitTesting(false)
-            }
-        }
-        .contextMenu {
-            Picker("Größe", selection: Binding(get: { tile.size }, set: resize)) {
-                ForEach(tile.kind.sizes) { s in Text(s.title).tag(s) }
-            }
-            Divider()
-            Button("Ausblenden", systemImage: "eye.slash", action: hide)
-        }
-    }
-
-    private var corner: some View {
-        Path { p in
-            p.move(to: CGPoint(x: 7, y: 0))
-            p.addLine(to: CGPoint(x: 7, y: 4))
-            p.addQuadCurve(to: CGPoint(x: 4, y: 7), control: CGPoint(x: 7, y: 7))
-            p.addLine(to: CGPoint(x: 0, y: 7))
-        }
-        .stroke(Theme.tertiary, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-        .frame(width: 8, height: 8)
-        .frame(width: 20, height: 20)
-        .contentShape(Rectangle())
-        .gesture(DragGesture(coordinateSpace: .global)
-            .onChanged { v in
-                let w = CGFloat(tile.size.columns) * unit.width - HomeView.spacing + v.translation.width
-                let h = CGFloat(tile.size.rows) * unit.height - HomeView.spacing + v.translation.height
-                sizing = CGSize(width: max(w, 60), height: max(h, 40))
-            }
-            .onEnded { v in
-                sizing = nil
-                let cols = Double(tile.size.columns) + v.translation.width / unit.width
-                let rows = Double(tile.size.rows) + v.translation.height / unit.height
-                if let s = HomeTileSize.nearest(columns: cols, rows: rows, in: tile.kind.sizes), s != tile.size { resize(s) }
-            })
-        .help("Ziehen, um die Größe zu ändern")
-        .accessibilityHidden(true)
-    }
 }
 
 // MARK: - Tile contents

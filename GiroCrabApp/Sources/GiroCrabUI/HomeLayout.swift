@@ -1,7 +1,14 @@
 import SwiftUI
 
+/// What a board of tiles needs to know of its kinds (start page, diagrams of the Auswertung).
+protocol BoardKind: Codable, CaseIterable, Hashable, Identifiable, RawRepresentable where RawValue == String, AllCases == [Self] {
+    var title: String { get }
+    /// The sizes that make sense for this kind (first = the one a new tile gets).
+    var sizes: [HomeTileSize] { get }
+}
+
 /// The kinds of tiles on the start page „Übersicht“ (docs/STARTSEITE_UI.md).
-enum HomeTileKind: String, Codable, CaseIterable, Identifiable {
+enum HomeTileKind: String, BoardKind {
     case lowest, month, hints, dueThisWeek, budgets, wealth, loan, afford, yearReview
     var id: String { rawValue }
 
@@ -88,16 +95,18 @@ enum HomeTileSize: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// One tile on the start page, at most one of each kind; a hidden one keeps its place and size.
-struct HomeTile: Codable, Equatable, Identifiable {
+typealias HomeTile = BoardTile<HomeTileKind>
+
+/// One tile on a board, at most one of each kind; a hidden one keeps its place and size.
+struct BoardTile<Kind: BoardKind>: Codable, Equatable, Identifiable {
     var id: String
-    var kind: HomeTileKind
+    var kind: Kind
     var size: HomeTileSize
     /// Optional: layouts of earlier versions have no such value.
     var hidden: Bool?
     var isHidden: Bool { hidden ?? false }
 
-    init(_ kind: HomeTileKind, _ size: HomeTileSize? = nil, hidden: Bool? = nil) {
+    init(_ kind: Kind, _ size: HomeTileSize? = nil, hidden: Bool? = nil) {
         id = kind.rawValue
         self.kind = kind
         self.size = size ?? kind.sizes[0]
@@ -117,23 +126,30 @@ enum HomeLayoutStore {
         HomeTile(.yearReview, hidden: true),
     ]
 
-    static func decode(_ raw: String) -> [HomeTile] {
+    static func decode(_ raw: String) -> [HomeTile] { BoardStore.decode(raw, standard: standard) }
+    static func encode(_ tiles: [HomeTile]) -> String { BoardStore.encode(tiles) }
+    static func move(_ id: String, to target: String, in tiles: [HomeTile]) -> [HomeTile] { BoardStore.move(id, to: target, in: tiles) }
+}
+
+/// A stored arrangement (JSON) of any board.
+enum BoardStore {
+    static func decode<Kind: BoardKind>(_ raw: String, standard: [BoardTile<Kind>]) -> [BoardTile<Kind>] {
         guard !raw.isEmpty, let data = raw.data(using: .utf8),
-              let tiles = try? JSONDecoder().decode([HomeTile].self, from: data) else { return standard }
-        var seen = Set<HomeTileKind>()
+              let tiles = try? JSONDecoder().decode([BoardTile<Kind>].self, from: data) else { return standard }
+        var seen = Set<Kind>()
         let known = tiles.filter { seen.insert($0.kind).inserted }.map { t in
             // a stored size the kind no longer offers falls back to its first one
-            HomeTile(t.kind, t.kind.sizes.contains(t.size) ? t.size : nil, hidden: t.hidden)
+            BoardTile(t.kind, t.kind.sizes.contains(t.size) ? t.size : nil, hidden: t.hidden)
         }
-        return known + HomeTileKind.allCases.filter { !seen.contains($0) }.map { HomeTile($0, hidden: true) }
+        return known + Kind.allCases.filter { !seen.contains($0) }.map { BoardTile($0, hidden: true) }
     }
 
-    static func encode(_ tiles: [HomeTile]) -> String {
+    static func encode<Kind: BoardKind>(_ tiles: [BoardTile<Kind>]) -> String {
         (try? JSONEncoder().encode(tiles)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     /// Moves `id` to the place of `target` (before it; after it when moving down).
-    static func move(_ id: String, to target: String, in tiles: [HomeTile]) -> [HomeTile] {
+    static func move<Kind: BoardKind>(_ id: String, to target: String, in tiles: [BoardTile<Kind>]) -> [BoardTile<Kind>] {
         guard id != target, let from = tiles.firstIndex(where: { $0.id == id }),
               let to = tiles.firstIndex(where: { $0.id == target }) else { return tiles }
         var tiles = tiles

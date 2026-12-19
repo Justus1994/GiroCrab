@@ -11,12 +11,23 @@ extension AppModel {
 
     /// Writes export bytes through the system save panel (iOS: share/file exporter).
     func presentExportFile(data: Data, format: BookingExportFormat, filename: String) {
+        presentExportFile(data: data, type: format.contentType, filename: filename)
+    }
+
+    /// The Excel file of the Haushaltsbuch; nothing leaves the app in privacy mode or with a locked vault.
+    func saveMonthWorkbook(_ data: MonthData, palette: BookPalette) {
+        guard isUnlocked, !AppDefaults.store.bool(forKey: PrivacyMode.enabledKey) else { return }
+        presentExportFile(data: MonthWorkbook.file(data, palette: palette).data(), type: UTType(filenameExtension: "xlsx") ?? .data,
+                          filename: String(localized: "Haushaltsbuch \(String(data.year))") + ".xlsx")
+    }
+
+    func presentExportFile(data: Data, type: UTType, filename: String) {
         #if os(macOS)
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.nameFieldStringValue = filename
-        panel.allowedContentTypes = [format.contentType]
+        panel.allowedContentTypes = [type]
         panel.directoryURL = ExportDirectory.preferred
         panel.title = String(localized: "Umsätze sichern")
         panel.prompt = String(localized: "Sichern")
@@ -29,7 +40,7 @@ extension AppModel {
         }
         #else
         exportFile = ExportFileDocument(data: data)
-        exportContentType = format.contentType
+        exportContentType = type
         exportFilename = filename
         showExportExporter = true
         #endif

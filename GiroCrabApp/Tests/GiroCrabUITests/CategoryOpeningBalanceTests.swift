@@ -7,6 +7,13 @@ import GiroCrabCore
 // test: serial-defaults
 @MainActor
 final class CategoryOpeningBalanceTests: XCTestCase {
+    /// The small demo saves periods and the opening balance: the next test must not inherit them.
+    override func tearDown() {
+        for key in ["period.byCategory", AppModel.openingBalanceKey, AppModel.singlePeriodKey, AppModel.subcategoryPeriodsKey] {
+            AppDefaults.store.removeObject(forKey: key)
+        }
+    }
+
     func testSumOfAllCategoriesIsTheBalanceOfTheAccounts() async throws {
         let model = AppModel(options: LaunchOptions(arguments: ["--demo-seed", "--demo-small"], environment: [:]))
         let all = try XCTUnwrap(model.categories.first { $0.name == "1.0 Buchungen" })

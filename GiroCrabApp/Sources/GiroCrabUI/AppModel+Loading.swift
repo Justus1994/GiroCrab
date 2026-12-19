@@ -46,6 +46,7 @@ extension AppModel {
         assetClassificationVersion += 1
         merchantSettingsRevision += 1
         reloadAccounts()
+        noteBankBalances()
         refreshSidebarCounts()
         mirrorDocumentsIfEnabled()
         reloadRules()
